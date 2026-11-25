@@ -133,7 +133,6 @@ export const EditVariantModal = ({ isOpen, onClose, onSuccess, productId, produc
 
       const payload = {
         name: name.trim(),
-        description: variant?.description || undefined,
         sku: finalSku,
         imageUrl: finalImageUrl || undefined,
         productId,
