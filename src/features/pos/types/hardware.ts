@@ -50,11 +50,6 @@ export interface CreateHwAgentRequest {
   branchId?: string;
 }
 
-export interface AuthorizeAgentRequest {
-  pairingCode: string;
-  name: string;
-  branchId?: string;
-}
 
 export interface UpdateHwAgentRequest {
   name: string;

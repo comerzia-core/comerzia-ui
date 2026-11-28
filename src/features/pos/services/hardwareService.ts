@@ -1,7 +1,6 @@
 import api from '../../../lib/axios';
 import type {
   CreateHwAgentRequest,
-  AuthorizeAgentRequest,
   UpdateHwAgentRequest,
   HwAgentResponse,
   PageHwAgentResponse,
@@ -33,10 +32,6 @@ export const hardwareService = {
     return response.data;
   },
 
-  authorizeAgent: async (data: AuthorizeAgentRequest): Promise<HwAgentResponse> => {
-    const response = await api.post<HwAgentResponse>('/tenant/hardware/agents/authorize', data);
-    return response.data;
-  },
 
   updateAgent: async (id: string, data: UpdateHwAgentRequest): Promise<HwAgentResponse> => {
     const response = await api.put<HwAgentResponse>(`/tenant/hardware/agents/${id}`, data);
