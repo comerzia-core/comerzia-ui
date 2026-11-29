@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { hardwareService } from '../services/hardwareService';
 import type {
@@ -24,7 +24,7 @@ import { usePermission } from '../../../hooks/usePermission';
 import { PERMISSIONS } from '../../../config/permissions';
 import { Printer, Laptop, History, ShieldAlert, Ruler } from 'lucide-react';
 import { RollSizeList } from '../components/hardware/RollSizeList';
-import { labelService } from '../services/labelService';
+import { usePrinterResources } from '../hooks/usePrinterResources';
 import { useAuthStore } from '../../../stores/useAuthStore';
 
 export const PrintersPage = () => {
@@ -71,18 +71,12 @@ export const PrintersPage = () => {
     return getDefaultTab();
   };
 
-  const [activeTab, setActiveTab] = useState<'agents' | 'devices' | 'jobs' | 'rolls'>(getInitialTab);
+  const activeTab = getInitialTab();
 
-  // Estados de datos
-  const [agents, setAgents] = useState<HwAgentResponse[]>([]);
-  const [devices, setDevices] = useState<HwDeviceResponse[]>([]);
-  const [jobs, setJobs] = useState<HwPrintJobResponse[]>([]);
-  const [rollsCount, setRollsCount] = useState(0);
-
-  // Estados de carga
-  const [isLoadingAgents, setIsLoadingAgents] = useState(false);
-  const [isLoadingDevices, setIsLoadingDevices] = useState(false);
-  const [isLoadingJobs, setIsLoadingJobs] = useState(false);
+  const {
+    agents, devices, jobs, rollsVisited, isLoadingAgents, isLoadingDevices, isLoadingJobs,
+    loadAgents, loadDevices, loadJobs, verifyAgent, verifyingAgents,
+  } = usePrinterResources(activeTab, canViewAgents, canViewDevices, canViewJobs);
 
   // Estados de modales
   const [isPairModalOpen, setIsPairModalOpen] = useState(false);
@@ -99,77 +93,8 @@ export const PrintersPage = () => {
 
   const [deviceForTest, setDeviceForTest] = useState<HwDeviceResponse | null>(null);
 
-  // Sincronizar tab con URL query params y permisos
-  useEffect(() => {
-    if (tabParam === 'rolls' && canViewRolls) {
-      setActiveTab('rolls');
-    } else if (tabParam === 'devices' && canViewDevices) {
-      setActiveTab('devices');
-    } else if (tabParam === 'agents' && canViewAgents) {
-      setActiveTab('agents');
-    } else if (tabParam === 'jobs' && canViewJobs) {
-      setActiveTab('jobs');
-    } else {
-      const fallback = getDefaultTab();
-      setActiveTab(fallback);
-    }
-  }, [tabParam, canViewAgents, canViewDevices, canViewJobs, canViewRolls]);
-
   const handleTabChange = (tab: 'agents' | 'devices' | 'jobs' | 'rolls') => {
-    setActiveTab(tab);
-    setSearchParams({ tab });
-  };
-
-  useEffect(() => {
-    if (canViewAgents) loadAgents();
-    if (canViewDevices) loadDevices();
-    if (canViewJobs) loadJobs();
-    if (canViewRolls) loadRollsCount();
-  }, [canViewAgents, canViewDevices, canViewJobs, canViewRolls]);
-
-  const loadRollsCount = async () => {
-    try {
-      const data = await labelService.getRolls('', 0, 1);
-      setRollsCount(data.totalElements || 0);
-    } catch {
-      // No alert required on background badge count
-    }
-  };
-
-  const loadAgents = async () => {
-    setIsLoadingAgents(true);
-    try {
-      const data = await hardwareService.getAgents();
-      setAgents(data.content || []);
-    } catch {
-      toastError('No se pudieron cargar las terminales físicas.');
-    } finally {
-      setIsLoadingAgents(false);
-    }
-  };
-
-  const loadDevices = async () => {
-    setIsLoadingDevices(true);
-    try {
-      const data = await hardwareService.getDevices();
-      setDevices(data.content || []);
-    } catch {
-      toastError('No se pudieron cargar las impresoras.');
-    } finally {
-      setIsLoadingDevices(false);
-    }
-  };
-
-  const loadJobs = async () => {
-    setIsLoadingJobs(true);
-    try {
-      const data = await hardwareService.getPrintJobs();
-      setJobs(data.content || []);
-    } catch {
-      toastError('No se pudo cargar la cola de impresión.');
-    } finally {
-      setIsLoadingJobs(false);
-    }
+    setSearchParams(previous => { const next = new URLSearchParams(previous); next.set('tab', tab); return next; });
   };
 
   // AGENTES: Eliminar
@@ -320,9 +245,6 @@ export const PrintersPage = () => {
               >
                 <Laptop size={15} className="shrink-0" />
                 <span>Terminales Vinculadas</span>
-                <span className={`badge badge-sm font-mono font-bold ${activeTab === 'agents' ? 'badge-primary text-primary-content' : 'badge-neutral/80'}`}>
-                  {agents.length}
-                </span>
               </button>
             )}
 
@@ -338,9 +260,6 @@ export const PrintersPage = () => {
               >
                 <Printer size={15} className="shrink-0" />
                 <span>Impresoras Configuradas</span>
-                <span className={`badge badge-sm font-mono font-bold ${activeTab === 'devices' ? 'badge-primary text-primary-content' : 'badge-neutral/80'}`}>
-                  {devices.length}
-                </span>
               </button>
             )}
 
@@ -356,9 +275,6 @@ export const PrintersPage = () => {
               >
                 <History size={15} className="shrink-0" />
                 <span>Cola de Impresión</span>
-                <span className={`badge badge-sm font-mono font-bold ${activeTab === 'jobs' ? 'badge-primary text-primary-content' : 'badge-neutral/80'}`}>
-                  {jobs.length}
-                </span>
               </button>
             )}
 
@@ -374,9 +290,6 @@ export const PrintersPage = () => {
               >
                 <Ruler size={15} className="shrink-0" />
                 <span>Tamaños de Rollos</span>
-                <span className={`badge badge-sm font-mono font-bold ${activeTab === 'rolls' ? 'badge-primary text-primary-content' : 'badge-neutral/80'}`}>
-                  {rollsCount}
-                </span>
               </button>
             )}
 
@@ -401,6 +314,8 @@ export const PrintersPage = () => {
           agents={agents}
           isLoading={isLoadingAgents}
           onRefresh={loadAgents}
+          onVerify={verifyAgent}
+          verifyingAgents={verifyingAgents}
           onPairTerminal={() => {
             setAgentForPin(null);
             setIsPairModalOpen(true);
@@ -444,10 +359,8 @@ export const PrintersPage = () => {
         />
       )}
 
-      {canViewRolls && activeTab === 'rolls' && (
-        <RollSizeList
-          onTotalChange={setRollsCount}
-        />
+      {canViewRolls && (activeTab === 'rolls' || rollsVisited) && (
+        <div hidden={activeTab !== 'rolls'}><RollSizeList /></div>
       )}
 
       {/* Modales de Gestión */}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { labelService, getLabelError } from '../services/labelService';
 import type { RollSize, SaveRollSizeRequest } from '../types/labels';
 
@@ -13,10 +13,16 @@ export const useRollSizes = (refreshKey: number) => {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
+  const pending = useRef<{ key: string; request: ReturnType<typeof labelService.getRolls> } | null>(null);
   useEffect(() => {
     let current = true;
     setIsLoading(true); setError('');
-    labelService.getRolls(search, page, pageSize).then(result => {
+    const key = JSON.stringify([page, pageSize, search, version, refreshKey]);
+    const request = pending.current?.key === key ? pending.current.request : labelService.getRolls(search, page, pageSize);
+    pending.current = { key, request };
+    const clear = () => { if (pending.current?.request === request) pending.current = null; };
+    void request.then(clear, clear);
+    request.then(result => {
       if (!current) return;
       setItems(result.content); setTotalElements(result.totalElements); setTotalPages(result.totalPages);
       if (page > 0 && page >= result.totalPages) setPage(Math.max(0, result.totalPages - 1));

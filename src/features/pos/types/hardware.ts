@@ -66,6 +66,8 @@ export interface HwAgentResponse {
   pairingExpiresAt?: string | null;
   lastSeen: string | null;
   isConnected: boolean;
+  lastVerificationAt?: string | null;
+  lastVerificationConnected?: boolean | null;
   updatedAt: string;
 }
 
@@ -210,3 +212,5 @@ export interface PageHwPrintJobResponse {
   numberOfElements: number;
   empty: boolean;
 }
+
+export interface AgentConnectionVerification { status: HwAgentStatus; connected: boolean | null; verifiedAt: string | null; }

@@ -18,6 +18,10 @@ import type {
 } from '../types/hardware';
 
 export const hardwareService = {
+  verifyAgentConnection: async (id: string): Promise<import('../types/hardware').AgentConnectionVerification> => {
+    const response = await api.post<import('../types/hardware').AgentConnectionVerification>(`/tenant/hardware/agents/${id}/verify-connection`);
+    return response.data;
+  },
   // ==========================================
   // AGENTES / TERMINALES HARDWARE
   // ==========================================
