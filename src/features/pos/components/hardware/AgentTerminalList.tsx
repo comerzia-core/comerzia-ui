@@ -29,7 +29,6 @@ import {
 interface Props {
   agents: HwAgentResponse[];
   isLoading: boolean;
-  onRefresh: () => void;
   onVerify: (agent: HwAgentResponse) => void;
   verifyingAgents: ReadonlySet<string>;
   onPairTerminal: () => void;
@@ -44,7 +43,6 @@ export const AgentTerminalList = ({
   agents,
   isLoading,
   onVerify,
-  onRefresh,
   verifyingAgents,
   onPairTerminal,
   onEditAgent,
@@ -250,7 +248,6 @@ export const AgentTerminalList = ({
               onChange={e => handleSearchChange(e.target.value)}
             />
           </div>
-          <BtnRefresh label="Actualizar lista" onClick={onRefresh} isLoading={isLoading} disabled={isLoading} />
           {canManageAgents && (
             <BtnPairTerminal
               onClick={onPairTerminal}
@@ -470,7 +467,11 @@ export const AgentTerminalList = ({
                 if (contextMenu.item) onEditAgent(contextMenu.item);
               }}
             />
-            {onToggleStatus && (
+            {onToggleStatus &&
+              (Number(contextMenu.item.status) === HwAgentStatusCode.ACTIVE ||
+                Number(contextMenu.item.status) === HwAgentStatusCode.DISABLED ||
+                String(contextMenu.item.status) === 'ACTIVE' ||
+                String(contextMenu.item.status) === 'DISABLED') && (
               <ContextMenuItem
                 icon={Power}
                 label={Number(contextMenu.item.status) === HwAgentStatusCode.ACTIVE ? 'Desactivar terminal' : 'Activar terminal'}

@@ -313,7 +313,6 @@ export const PrintersPage = () => {
         <AgentTerminalList
           agents={agents}
           isLoading={isLoadingAgents}
-          onRefresh={loadAgents}
           onVerify={verifyAgent}
           verifyingAgents={verifyingAgents}
           onPairTerminal={() => {
