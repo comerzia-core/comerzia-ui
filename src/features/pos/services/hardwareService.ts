@@ -1,7 +1,6 @@
 import api from '../../../lib/axios';
 import type {
   CreateHwAgentRequest,
-  AuthorizeAgentRequest,
   UpdateHwAgentRequest,
   HwAgentResponse,
   PageHwAgentResponse,
@@ -19,6 +18,10 @@ import type {
 } from '../types/hardware';
 
 export const hardwareService = {
+  verifyAgentConnection: async (id: string): Promise<import('../types/hardware').AgentConnectionVerification> => {
+    const response = await api.post<import('../types/hardware').AgentConnectionVerification>(`/tenant/hardware/agents/${id}/verify-connection`);
+    return response.data;
+  },
   // ==========================================
   // AGENTES / TERMINALES HARDWARE
   // ==========================================
@@ -33,10 +36,6 @@ export const hardwareService = {
     return response.data;
   },
 
-  authorizeAgent: async (data: AuthorizeAgentRequest): Promise<HwAgentResponse> => {
-    const response = await api.post<HwAgentResponse>('/tenant/hardware/agents/authorize', data);
-    return response.data;
-  },
 
   updateAgent: async (id: string, data: UpdateHwAgentRequest): Promise<HwAgentResponse> => {
     const response = await api.put<HwAgentResponse>(`/tenant/hardware/agents/${id}`, data);

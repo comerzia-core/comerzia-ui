@@ -71,6 +71,8 @@ test('variant and presentation selection builds a cart and backend review drives
   await page.getByRole('button', { name: 'Ver Café de altura', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   const photo = page.locator('.store-detail-image img');
+  await expect(page.getByRole('dialog')).toContainText(detail.description);
+  await expect(page.getByRole('dialog')).not.toContainText(detail.variants[0].description);
   await expect(photo).toBeVisible();
   await expect(photo).toHaveCSS('object-fit', 'cover');
   await expect(photo).toHaveAttribute('srcset', /w_300,h_400.*300w.*w_600,h_800.*600w.*w_900,h_1200.*900w/);

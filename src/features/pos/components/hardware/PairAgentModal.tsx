@@ -26,6 +26,7 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
   const [copied, setCopied] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
 
   const [form, setForm] = useState({
@@ -39,6 +40,7 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
   useEffect(() => {
     if (isOpen) {
       setCopied(false);
+      setSubmitted(false);
       if (initialAgent && initialAgent.pairingCode) {
         setCreatedAgent(initialAgent);
         setStep('pin');
@@ -93,7 +95,8 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
   };
 
   const handleSubmit = async () => {
-    if (!form.name.trim()) {
+    setSubmitted(true);
+    if (!form.name.trim() || !form.branchId) {
       setShakeKey(prev => prev + 1);
       return;
     }
@@ -176,7 +179,7 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
             value={form.name}
             onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
             isRequired
-            error={!form.name.trim() ? 'El nombre es requerido' : undefined}
+            error={submitted && !form.name.trim() ? 'El nombre es requerido' : undefined}
             shakeKey={shakeKey}
             autoFocus
           />
@@ -187,7 +190,10 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
             options={branches}
             value={form.branchId}
             onChange={e => setForm(prev => ({ ...prev, branchId: e.target.value }))}
-            placeholder={isLoadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal (opcional)'}
+            isRequired
+            error={submitted && !form.branchId ? 'La sucursal es requerida' : undefined}
+            shakeKey={shakeKey}
+            placeholder={isLoadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal'}
           />
         </div>
       ) : (

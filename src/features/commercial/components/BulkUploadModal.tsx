@@ -47,6 +47,8 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
   const [autoGenInternalBarcodes, setAutoGenInternalBarcodes] = useState<boolean>(true);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [uploadSummary, setUploadSummary] = useState<BulkUploadSummaryResponse | null>(null);
+  const skippedRows = uploadSummary?.errors?.filter(row => row.errorCode === 'ALREADY_EXISTS').length ?? 0;
+  const invalidRows = Math.max(0, (uploadSummary?.failedRows ?? 0) - skippedRows);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Estados de la bandeja de pendientes
@@ -204,11 +206,21 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
     switch (code) {
       case 'DUPLICATE_BARCODE':
         return 'Código de barras duplicado';
+      case 'ALREADY_EXISTS':
+        return 'Variante ya registrada';
+      case 'DUPLICATE_ROW_IN_FILE':
+        return 'Variante repetida en el Excel';
+      case 'CONFLICTING_VARIANT_TYPE':
+        return 'Tipo de variante distinto';
+      case 'INVALID_BARCODE':
+        return 'Código de barras no válido';
+      case 'INVALID_UNIT_COST':
+        return 'Costo unitario no válido';
       case 'INVALID_PRICE':
         return 'Precio no válido';
       case 'INVALID_STOCK':
         return 'Stock no válido';
-      case 'MISSING_MANDATORY_FIELD':
+      case 'MISSING_MANDATORY_FIELDS':
         return 'Campo obligatorio faltante';
       case 'PRODUCT_NOT_FOUND':
         return 'Producto no encontrado';
@@ -238,7 +250,7 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
 
       setUploadSummary(summary);
       setUploadError(null);
-      toastSuccess('Carga masiva procesada exitosamente.');
+      toastSuccess(`Archivo procesado. Variantes nuevas: ${summary.totalVariantsCreated}.`);
       onSuccess?.();
 
       // Recargar lista de pendientes
@@ -457,6 +469,11 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
               )}
             </div>
 
+            <p className="text-xs text-base-content/70">
+              Usa un par de columnas de venta y descuento por tipo de precio activo. Coloca su nombre en la fila 2
+              y los códigos de sucursal después de la columna Nota. Puedes quitar las columnas separadoras.
+            </p>
+
             {/* Opciones de Configuración */}
             <div 
               onClick={() => !isUploading && setAutoGenInternalBarcodes(prev => !prev)}
@@ -467,12 +484,15 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
                   Generar códigos de barras internos
                 </span>
                 <span className="text-[11px] text-base-content/60 mt-0.5 leading-normal">
-                  Crea automáticamente códigos únicos para variantes sin código físico.
+                  {autoGenInternalBarcodes
+                    ? 'Genera un código interno para cada variante nueva e ignora los códigos del Excel.'
+                    : 'Usa los códigos del Excel. Las variantes sin código quedan pendientes de asignación.'}
                 </span>
               </div>
               <div className="shrink-0 pl-2">
                 <ComerziaSwitch
                   checked={autoGenInternalBarcodes}
+                  ariaLabel="Generar códigos de barras internos"
                   onChange={() => setAutoGenInternalBarcodes(prev => !prev)}
                   disabled={isUploading}
                 />
@@ -521,14 +541,17 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
                     <CheckCircle2 size={20} className="text-success" />
                     <span>Resultado de la Carga Masiva</span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs font-semibold text-base-content/70">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-base-content/70">
                     <span>Filas procesadas: <strong className="font-mono text-base-content">{uploadSummary.totalRowsProcessed ?? (uploadSummary.successfulRows + (uploadSummary.failedRows || 0))}</strong></span>
                     <span>•</span>
                     <span className="text-success">Exitosas: <strong className="font-mono">{uploadSummary.successfulRows ?? uploadSummary.totalVariantsCreated}</strong></span>
-                    {(uploadSummary.failedRows ?? 0) > 0 && (
+                    {skippedRows > 0 && (
+                      <span>Ya registradas: <strong className="font-mono">{skippedRows}</strong></span>
+                    )}
+                    {invalidRows > 0 && (
                       <>
                         <span>•</span>
-                        <span className="text-error">Fallidas: <strong className="font-mono">{uploadSummary.failedRows}</strong></span>
+                        <span className="text-error">Fallidas: <strong className="font-mono">{invalidRows}</strong></span>
                       </>
                     )}
                   </div>
@@ -574,19 +597,19 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
 
                 {/* Tabla de Errores por Fila si existieron */}
                 {uploadSummary.errors && uploadSummary.errors.length > 0 && (
-                  <div className="bg-error/5 border border-error/20 rounded-xl p-3.5 space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-error font-bold text-xs uppercase tracking-wider">
-                      <AlertTriangle size={15} /> Errores detectados en filas ({uploadSummary.errors.length})
+                  <div className="bg-base-200/50 border border-base-300 rounded-xl p-3.5 space-y-2.5">
+                    <div className="flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider">
+                      <AlertTriangle size={15} /> Filas omitidas ({uploadSummary.errors.length})
                     </div>
                     
-                    <div className="overflow-x-auto max-h-48 custom-scrollbar border border-error/10 rounded-lg bg-base-100">
+                    <div className="overflow-x-auto max-h-48 custom-scrollbar border border-base-300 rounded-lg bg-base-100">
                       <table className="table table-xs w-full">
-                        <thead className="bg-error/10 text-error-content sticky top-0">
+                        <thead className="bg-base-200 text-base-content sticky top-0">
                           <tr>
                             <th className="w-14 text-center">Fila</th>
                             <th>Producto / Variante</th>
                             <th>Código</th>
-                            <th>Motivo del Error</th>
+                            <th>Motivo</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-base-200">
@@ -603,7 +626,7 @@ export const BulkUploadModal = ({ isOpen, onClose, onSuccess }: Props) => {
                                 {errItem.barcode || '-'}
                               </td>
                               <td>
-                                <span className="badge badge-error badge-outline badge-xs font-semibold mb-1 block w-fit">
+                                <span className={`badge badge-outline badge-xs font-semibold mb-1 block w-fit ${errItem.errorCode === 'ALREADY_EXISTS' ? 'badge-neutral' : 'badge-error'}`}>
                                   {translateRowErrorCode(errItem.errorCode)}
                                 </span>
                                 <span className="text-[11px] text-base-content/80 block leading-tight">
