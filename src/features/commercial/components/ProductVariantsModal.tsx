@@ -2,10 +2,11 @@ import { ComerziaRowNumber } from '../../../components/ui/ComerziaRowNumber';
 import { ProductVariantImage } from './ProductVariantImage';
 import { isTransientRefreshFailure } from '../../realtime/utils/refreshErrors';
 import { useRealtimeRefresh } from '../../realtime/hooks/useRealtimeRefresh';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ComerziaModal } from '../../../components/ui/ComerziaModal';
-import { ComerziaTable, type Column, type TablePaginationConfig } from '../../../components/ui/ComerziaTable';
+import { ComerziaTable, PAGE_SIZE_OPTIONS, type Column, type TablePaginationConfig } from '../../../components/ui/ComerziaTable';
+import { ComerziaButton } from '../../../components/ui/ComerziaButton';
 import { commercialService } from '../services/commercialService';
 import type { ProductVariantResponse } from '../types/commercial';
 import { useAuthStore } from '../../../stores/useAuthStore';
@@ -16,7 +17,7 @@ import { ComerziaImageViewer } from '../../../components/ui/ComerziaImageViewer'
 import { BtnCreate } from '../../../components/ui/CrudButtons';
 import { useToast } from '../../../context/ToastContext';
 import { ComerziaContextMenu, ContextMenuItem } from '../../../components/ui/ComerziaContextMenu';
-import { Edit, Trash2, DollarSign, Search, ArrowRightLeft, History, Eye, Barcode } from 'lucide-react';
+import { Edit, Trash2, DollarSign, Search, ArrowRightLeft, History, Eye, Barcode, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { getCatalogErrorMessage } from '../utils/catalogErrorMessages';
 import { useUrlParams } from '../../../hooks/useUrlState';
 
@@ -42,8 +43,10 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
   const [data, setData] = useState<ProductVariantResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(20);
+  const [size, setSize] = useState(5);
   const [totalElements, setTotalElements] = useState(0);
+  const loadRequest = useRef(0);
+  const totalPages = Math.max(1, Math.ceil(totalElements / size));
 
   const { hasPermission } = useAuthStore();
   const canManage = hasPermission('COM_CATALOG_MANAGE');
@@ -78,21 +81,30 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
     if (isOpen && productId) {
       loadData();
     }
+    return () => { loadRequest.current++; };
   }, [isOpen, productId, page, size, canManage]);
 
   const loadData = async (background = false) => {
+    const requestId = ++loadRequest.current;
     if (!background) setIsLoading(true);
     try {
       const activeOnly = canManage ? false : undefined;
       const res = await commercialService.getVariantsByProduct(productId, page, size, activeOnly);
+      if (requestId !== loadRequest.current) return;
+      const lastPage = Math.max(0, Math.ceil(res.totalElements / size) - 1);
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setData(res.content);
       setTotalElements(res.totalElements);
     } catch (e) {
+      if (requestId !== loadRequest.current) return;
       const preserveData = background && isTransientRefreshFailure(e);
       console.error(e);
       if (!preserveData) setData([]);
     } finally {
-      if (!background) setIsLoading(false);
+      if (requestId === loadRequest.current) setIsLoading(false);
     }
   };
 
@@ -156,9 +168,12 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
     currentPage: page,
     pageSize: size,
     totalElements,
-    totalPages: Math.ceil(totalElements / size),
+    totalPages,
     onPageChange: setPage,
-    onPageSizeChange: setSize
+    onPageSizeChange: newSize => {
+      setSize(newSize);
+      setPage(0);
+    }
   };
 
   return (
@@ -216,7 +231,7 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
                   className="bg-base-100 p-3.5 rounded-2xl border border-base-200 shadow-xs space-y-2 text-xs select-none cursor-pointer hover:border-primary/40 active:scale-[0.99] transition-all"
                 >
                   <div className="flex items-center gap-3">
-                    <ComerziaRowNumber value={index + 1} />
+                    <ComerziaRowNumber value={page * size + index + 1} />
                     <div 
                       className="w-14 h-14 rounded-xl bg-base-200 overflow-hidden border border-base-300 shrink-0"
                     >
@@ -250,6 +265,36 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
                 </div>
               ))}
             </div>
+          )}
+          {totalElements > 0 && (
+            <footer className="mt-4 py-3 px-3 bg-base-100 border border-base-200 rounded-2xl shadow-xs" data-purpose="mobile-pagination">
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-base-content/70 mb-3 gap-2 whitespace-nowrap">
+                <label className="flex items-center gap-1.5 shrink-0">
+                  <span>Mostrar</span>
+                  <select
+                    aria-label="Variantes por página"
+                    value={size}
+                    disabled={isLoading}
+                    onChange={event => pagination.onPageSizeChange(Number(event.target.value))}
+                    className="select select-bordered select-xs text-[11px] sm:text-xs font-semibold bg-base-100 h-6 min-h-6 px-1.5"
+                  >
+                    {PAGE_SIZE_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                  <span>de {totalElements} registros</span>
+                </label>
+                <span className="font-semibold text-base-content/80 shrink-0">Página {page + 1} de {totalPages}</span>
+              </div>
+              <div className="flex items-center justify-center gap-1.5">
+                <ComerziaButton variant="ghost" isIconOnly aria-label="Primera página" icon={<ChevronsLeft size={16} />}
+                  className="btn-sm min-h-8 h-8 w-8 rounded-lg" disabled={page === 0 || isLoading} onClick={() => setPage(0)} />
+                <ComerziaButton variant="ghost" isIconOnly aria-label="Página anterior" icon={<ChevronLeft size={16} />}
+                  className="btn-sm min-h-8 h-8 w-8 rounded-lg" disabled={page === 0 || isLoading} onClick={() => setPage(page - 1)} />
+                <ComerziaButton variant="ghost" isIconOnly aria-label="Página siguiente" icon={<ChevronRight size={16} />}
+                  className="btn-sm min-h-8 h-8 w-8 rounded-lg" disabled={page >= totalPages - 1 || isLoading} onClick={() => setPage(page + 1)} />
+                <ComerziaButton variant="ghost" isIconOnly aria-label="Última página" icon={<ChevronsRight size={16} />}
+                  className="btn-sm min-h-8 h-8 w-8 rounded-lg" disabled={page >= totalPages - 1 || isLoading} onClick={() => setPage(totalPages - 1)} />
+              </div>
+            </footer>
           )}
         </div>
       </ComerziaModal>
@@ -367,7 +412,7 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
         onClose={() => setVariantToDelete(null)}
         onConfirm={handleDelete}
         title="Eliminar Variante"
-        message={`¿Estás seguro de que deseas eliminar la variante "${variantToDelete?.name}"? Esta acción no se puede deshacer.`}
+        message={`Se dará de baja "${variantToDelete?.name}" junto con sus precios y configuración de sucursales. Sus existencias e históricos se conservarán, pero la variante dejará de estar disponible para vender. ¿Continuar?`}
         isLoading={isDeleting}
       />
       <ComerziaImageViewer

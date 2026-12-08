@@ -49,7 +49,7 @@ interface Props<T> {
 }
 
 // Opciones de paginación por defecto (pueden venir de un constants.ts)
-const PAGE_SIZE_OPTIONS = [5, 10, 15, 50, 100];
+export const PAGE_SIZE_OPTIONS = [5, 10, 15, 50, 100];
 
 export const ComerziaTable = <T extends { id: number | string }>({ 
     data, 

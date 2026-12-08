@@ -439,6 +439,7 @@ export const ProductTable = ({
       </ComerziaContextMenu>
 
       <ProductVariantsModal 
+        key={urlProductId || 'variants'}
         isOpen={Boolean(urlProductId)}
         onClose={() => setParams({ product: null, pricesVariant: null, editVariant: null }, { replace: false })}
         productId={urlProductId || ''}
@@ -460,7 +461,7 @@ export const ProductTable = ({
         onClose={() => setProductToDelete(null)}
         onConfirm={handleDelete}
         title="Eliminar Producto"
-        message={`¿Estás seguro de que deseas eliminar el producto "${productToDelete?.name}"? Esta acción no se puede deshacer.`}
+        message={`Se dará de baja "${productToDelete?.name}" junto con sus variantes, precios y configuración de sucursales. Sus existencias e históricos se conservarán, pero el producto dejará de estar disponible para vender. ¿Continuar?`}
         isLoading={isDeleting}
       />
     </>

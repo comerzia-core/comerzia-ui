@@ -3,7 +3,7 @@ import { ComerziaTable, type Column } from '../../../../components/ui/ComerziaTa
 import { ComerziaBadge } from '../../../../components/ui/ComerziaBadge';
 import { ComerziaContextMenu, ContextMenuItem } from '../../../../components/ui/ComerziaContextMenu';
 import { ComerziaInput } from '../../../../components/ui/ComerziaInput';
-import { BtnPairTerminal } from '../../../../components/ui/CrudButtons';
+import { BtnPairTerminal, BtnRefresh } from '../../../../components/ui/CrudButtons';
 import { formatDateForUser, formatTimeForUser } from '../../../../utils/date';
 import { useLoadDictionaries } from '../../../../hooks/useLoadDictionaries';
 import { usePermission } from '../../../../hooks/usePermission';
@@ -29,7 +29,8 @@ import {
 interface Props {
   agents: HwAgentResponse[];
   isLoading: boolean;
-  onRefresh: () => void;
+  onVerify: (agent: HwAgentResponse) => void;
+  verifyingAgents: ReadonlySet<string>;
   onPairTerminal: () => void;
   onEditAgent: (agent: HwAgentResponse) => void;
   onDeleteAgent: (agent: HwAgentResponse) => void;
@@ -41,6 +42,8 @@ interface Props {
 export const AgentTerminalList = ({
   agents,
   isLoading,
+  onVerify,
+  verifyingAgents,
   onPairTerminal,
   onEditAgent,
   onDeleteAgent,
@@ -155,6 +158,18 @@ export const AgentTerminalList = ({
     return clean;
   };
 
+  const verificationLabel = (agent: HwAgentResponse) => {
+    if (Number(agent.status) !== HwAgentStatusCode.ACTIVE) return getStatusLabel(agent.status);
+    if (!agent.lastVerificationAt) return 'Sin verificar';
+    return agent.lastVerificationConnected ? 'En línea' : 'Sin respuesta';
+  };
+  const verification = (agent: HwAgentResponse) => (
+    <div className="flex flex-wrap items-center gap-2" onClick={event => event.stopPropagation()}>
+      <ComerziaBadge label={verificationLabel(agent)} variant={!agent.lastVerificationAt ? 'ghost' : agent.lastVerificationConnected && Number(agent.status) === HwAgentStatusCode.ACTIVE ? 'success' : 'neutral'} />
+      <BtnRefresh label="Verificar conexión" responsive={false} className="btn-xs" isLoading={verifyingAgents.has(agent.id)} disabled={verifyingAgents.has(agent.id)} onClick={() => onVerify(agent)} />
+    </div>
+  );
+
   const columns: Column<HwAgentResponse>[] = [
     {
       header: 'Terminal',
@@ -190,24 +205,7 @@ export const AgentTerminalList = ({
         );
       },
     },
-    {
-      header: 'Conexión en Vivo',
-      render: row => (
-        <div className="flex items-center gap-2">
-          {row.isConnected ? (
-            <span className="badge badge-success badge-sm gap-1.5 py-2 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-success-content animate-pulse" />
-              En línea
-            </span>
-          ) : (
-            <span className="badge badge-error badge-sm gap-1.5 py-2 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-error-content" />
-              Desconectado
-            </span>
-          )}
-        </div>
-      ),
-    },
+    { header: 'Conexión verificada', render: verification },
     {
       header: 'Sucursal',
       render: row => (
@@ -227,11 +225,11 @@ export const AgentTerminalList = ({
       ),
     },
     {
-      header: 'Última Señal',
+      header: 'Última verificación',
       render: row => (
         <div className="flex items-center gap-1.5 text-xs text-base-content/70">
           <Calendar size={13} className="text-base-content/40 shrink-0" />
-          <span>{row.lastSeen ? formatDateForUser(row.lastSeen) : 'Sin señal registrada'}</span>
+          <span>{row.lastVerificationAt ? formatDateForUser(row.lastVerificationAt) : 'Sin verificar'}</span>
         </div>
       ),
     },
@@ -312,11 +310,7 @@ export const AgentTerminalList = ({
                       <h3 className="text-sm font-semibold text-base-content leading-tight truncate">
                         {agent.name}
                       </h3>
-                      {agent.isConnected ? (
-                        <span className="badge badge-success badge-xs font-semibold py-0.5">En línea</span>
-                      ) : (
-                        <span className="badge badge-error badge-xs font-semibold py-0.5">Desconectado</span>
-                      )}
+                      {verification(agent)}
                       {agent.pairingCode && (Number(agent.status) === HwAgentStatusCode.PENDING || String(agent.status) === 'PENDING') && (
                         <span
                           title={agent.pairingExpiresAt ? `Expira a las ${formatTimeForUser(agent.pairingExpiresAt)}` : undefined}
@@ -352,9 +346,9 @@ export const AgentTerminalList = ({
               <div className="pl-[26px] pt-1.5 border-t border-base-100 flex items-center text-[11px] text-base-content/60">
                 <Calendar className="w-3.5 h-3.5 mr-1.5 text-base-content/40 shrink-0" />
                 <span>
-                  Última señal:{' '}
+                  Última verificación:{' '}
                   <strong className="font-medium text-base-content/80">
-                    {agent.lastSeen ? formatDateForUser(agent.lastSeen) : 'Sin señal registrada'}
+                    {agent.lastVerificationAt ? formatDateForUser(agent.lastVerificationAt) : 'Sin verificar'}
                   </strong>
                 </span>
               </div>
@@ -473,7 +467,11 @@ export const AgentTerminalList = ({
                 if (contextMenu.item) onEditAgent(contextMenu.item);
               }}
             />
-            {onToggleStatus && (
+            {onToggleStatus &&
+              (Number(contextMenu.item.status) === HwAgentStatusCode.ACTIVE ||
+                Number(contextMenu.item.status) === HwAgentStatusCode.DISABLED ||
+                String(contextMenu.item.status) === 'ACTIVE' ||
+                String(contextMenu.item.status) === 'DISABLED') && (
               <ContextMenuItem
                 icon={Power}
                 label={Number(contextMenu.item.status) === HwAgentStatusCode.ACTIVE ? 'Desactivar terminal' : 'Activar terminal'}

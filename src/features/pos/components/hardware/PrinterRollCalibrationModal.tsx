@@ -49,13 +49,13 @@ export const PrinterRollCalibrationModal = ({ deviceId, onClose, onUpdated, init
         onChange={event => calibration.setRollSizeId(event.target.value)} isLoading={calibration.isLoadingRolls}
         disabled={calibration.pending || calibration.isSubmitting} isRequired shakeKey={calibration.shakeKey} />
       {roll && <p className="text-xs text-base-content/70">{roll.widthMm} × {roll.heightMm} mm por etiqueta · {roll.columns} columnas · GAP filas {roll.gapMm} mm · Separación columnas {roll.columnGapMm} mm</p>}
-      {roll?.gapMm === 0 && <p className="text-sm text-warning">Este procedimiento requiere GAP entre filas; no corresponde a papel continuo.</p>}
-      {!calibration.isLoadingRolls && calibration.rollOptions.length === 0 && <p className="text-sm text-warning">Habilita un tamaño en Impresoras → Tamaños de rollos.</p>}
-      {device && !device.calibrationSupported && <p className="text-sm text-warning">Actualiza Comerzia Print Agent a la versión 1.3.0 o posterior y espera a que actualice el estado de la impresora.</p>}
-      {device?.calibrationSupported && !calibration.printerReady && <p className="text-sm text-warning">La impresora o el agente no están disponibles. Revisa la conexión, papel y tapa.</p>}
+      {roll?.gapMm === 0 && <p className="text-sm text-error">Este procedimiento requiere GAP entre filas; no corresponde a papel continuo.</p>}
+      {!calibration.isLoadingRolls && calibration.rollOptions.length === 0 && <p className="text-sm text-error">Habilita un tamaño en Impresoras → Tamaños de rollos.</p>}
+      {device && !device.calibrationSupported && <p className="text-sm text-error">Actualiza Comerzia Print Agent a la versión 1.3.0 o posterior y espera a que actualice el estado de la impresora.</p>}
+      {device?.calibrationSupported && !calibration.printerReady && <p className="text-sm text-error">La impresora o el agente no están disponibles. Revisa la conexión, papel y tapa.</p>}
       {calibration.jobStatusLabel && !calibration.pending && <p role="status" className="text-sm">Calibración: {calibration.jobStatusLabel}</p>}
       {calibration.pending && <p className="text-sm text-base-content/70">Calibración pendiente o en curso. Espera a que termine antes de retirar el rollo. Puedes cerrar esta ventana y consultar el resultado después.</p>}
-      {calibration.canConfirm && <div className="rounded-xl border border-warning/40 p-4 space-y-3">
+      {calibration.canConfirm && <div className="rounded-xl border p-4 space-y-3">
         <p className="text-sm">Pulsa FEED una sola vez. Debe avanzar una fila completa y detenerse alineada. Si avanza varias filas o queda dentro de una etiqueta, revisa el rollo y el sensor antes de volver a calibrar.</p>
         <label className="flex items-center gap-3 text-sm"><ComerziaSwitch checked={calibration.feedAligned}
           onChange={() => calibration.setFeedAligned(!calibration.feedAligned)} disabled={calibration.isSubmitting} />FEED avanza una fila y queda alineada</label>

@@ -1,7 +1,19 @@
 import api from '../../../lib/axios';
 import type { SelectOption } from '../../../types/dictionary';
 import type { HwPrintJobResponse } from '../types/hardware';
-import type { RollSize, SaveRollSizeRequest, LabelContent, LabelPreview, PreviewLabelRequest, LabelPage, LabelPrintOptions } from '../types/labels';
+import type {
+  RollSize,
+  SaveRollSizeRequest,
+  LabelContent,
+  LabelPreview,
+  PreviewLabelRequest,
+  LabelPage,
+  LabelPrintOptions,
+  CustomLabelContext,
+  CustomLabelPreview,
+  PreviewCustomLabelRequest,
+  PrintCustomLabelRequest,
+} from '../types/labels';
 
 const base = '/tenant/hardware';
 
@@ -21,6 +33,12 @@ export const labelService = {
     (await api.post<LabelPreview>(`${base}/product-labels/preview`, request, { signal })).data,
   print: async (previewId: string, deviceId: string, quantity: number): Promise<HwPrintJobResponse> =>
     (await api.post<HwPrintJobResponse>(`${base}/product-labels/print`, { previewId, deviceId, quantity })).data,
+  customContext: async (deviceId: string, signal?: AbortSignal): Promise<CustomLabelContext> =>
+    (await api.get<CustomLabelContext>(`${base}/product-labels/custom-context/${deviceId}`, { signal })).data,
+  customPreview: async (request: PreviewCustomLabelRequest, signal?: AbortSignal): Promise<CustomLabelPreview> =>
+    (await api.post<CustomLabelPreview>(`${base}/product-labels/custom-preview`, request, { signal })).data,
+  customPrint: async (request: PrintCustomLabelRequest): Promise<HwPrintJobResponse> =>
+    (await api.post<HwPrintJobResponse>(`${base}/product-labels/custom-print`, request)).data,
   lookup: async (key: string, productId?: string): Promise<SelectOption[]> => {
     const options: SelectOption[] = [];
     let page = 0;

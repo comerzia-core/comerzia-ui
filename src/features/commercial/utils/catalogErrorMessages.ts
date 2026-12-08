@@ -19,9 +19,16 @@ export const getCatalogErrorMessage = (
   const response = error.response;
   const status = response?.status;
   const data = response?.data;
-  const errorCode = (data?.errorCode || '').toString().toLowerCase();
+  const errorCode = (data?.code || data?.errorCode || '').toString().toLowerCase();
   const rawMessage = (data?.message || error.message || '').toString();
   const lowerMsg = rawMessage.toLowerCase();
+
+  if (errorCode === 'catalog_item_has_children') {
+    return 'Primero mueve o elimina los elementos asociados a este filtro.';
+  }
+  if (errorCode === 'catalog_item_has_reserved_stock') {
+    return 'Resuelve las reservas de inventario antes de eliminar este producto o variante.';
+  }
 
   // 1. CONFLICTOS (409 Conflict / resource_already_exists)
   // TenantCatalogApiDoc.CreateFullProduct: "Product name, SKU or BarCode already exists"
