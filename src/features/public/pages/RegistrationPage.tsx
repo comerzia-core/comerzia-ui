@@ -79,7 +79,7 @@ export function RegistrationPage() {
               </>
             )}
           </>}
-          {step === 2 && <><CompanyRegionFields countries={options?.countries ?? []} countryCode={form.countryCode} timezone={form.timezone} disabled={busy}
+          {step === 2 && <><CompanyRegionFields withFlags countries={options?.countries ?? []} countryCode={form.countryCode} timezone={form.timezone} disabled={busy}
               onChange={(country, timezone) => { change('countryCode', country); change('timezone', timezone); }} error={errors.countryCode} />
             {field('commercialName', 'Nombre de tu empresa', 150, 'organization')}{field('branchName', 'Nombre de tu primera tienda', 100, 'off')}
             <div className="public-setup-summary"><div className="public-setup-title"><Store size={19} /><strong>También dejamos listo</strong></div>

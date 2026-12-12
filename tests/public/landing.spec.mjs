@@ -137,6 +137,7 @@ test('mobile access does not download the hidden decorative video or poster', as
 
 test('Bolivia usa zona única informativa y no ofrece extensión de documento',async({page})=>{
  await page.goto('/register',{waitUntil:'domcontentloaded'});await personal(page);await access(page);
+ await expect(page.locator('.fi-bo')).toBeVisible();
  await expect(page.getByLabel('Zona horaria',{exact:true})).toBeDisabled();
  await expect(page.getByLabel('Zona horaria',{exact:true})).toHaveValue('America/La_Paz');
  await expect(page.getByRole('combobox',{name:'Zona horaria',exact:true})).toHaveCount(0);
@@ -148,7 +149,24 @@ test('país con varias zonas permite elegir la zona enviada en el registro',asyn
  let payload;
  await page.route('**/public/registrations',async route=>{payload=route.request().postDataJSON();await route.fulfill({status:409,json:{code:'registration_conflict'}});});
  await page.goto('/register',{waitUntil:'domcontentloaded'});await personal(page);await access(page);
- await page.getByRole('combobox',{name:'País',exact:true}).selectOption('MX');
+ const selector=page.getByRole('combobox',{name:'País',exact:true});
+ await expect(selector).toHaveCSS('height',await page.getByLabel('Nombre de tu empresa',{exact:true}).evaluate(node=>getComputedStyle(node).height));
+ await selector.click();
+ await expect(page.getByRole('option',{name:'México',exact:true}).locator('.fi-mx')).toBeVisible();
+ await page.getByRole('option',{name:'México',exact:true}).click();
+ await expect(selector.locator('.fi-mx')).toBeVisible();
+ await selector.press('ArrowDown');await selector.press('Home');await selector.press('Enter');
+ await expect(selector.locator('.fi-bo')).toBeVisible();
+ await selector.press('m');await selector.press('Enter');
+ await expect(selector.locator('.fi-mx')).toBeVisible();
+ await page.getByRole('button',{name:'Usar modo oscuro',exact:true}).click();
+ await expect.poll(async()=>page.evaluate(()=>{
+   const trigger=document.querySelector('.icon-select-trigger');
+   const input=document.querySelector('#signup-commercialName');
+   return !!trigger && !!input && getComputedStyle(trigger).backgroundColor===getComputedStyle(input).backgroundColor;
+ })).toBe(true);
+ await expect.poll(()=>selector.locator('img.fi-mx').evaluate(node=>node.complete && node.naturalWidth>0)).toBe(true);
+ await selector.click();await page.screenshot({path:`test-results/public/country-flags-${test.info().project.name}.png`});await selector.press('Escape');
  await page.getByRole('combobox',{name:'Zona horaria',exact:true}).selectOption('America/Tijuana');
  await page.getByLabel('Nombre de tu empresa',{exact:true}).fill('Empresa México');await page.getByLabel('Nombre de tu primera tienda',{exact:true}).fill('Centro');
  await page.getByRole('button',{name:'Crear mi empresa gratis',exact:true}).click();
