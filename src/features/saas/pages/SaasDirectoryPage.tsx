@@ -129,6 +129,7 @@ export function SaasDirectoryPage({
         columns={[
           { header: 'Empresa', accessorKey: 'commercialName' },
           { header: 'Razón social', accessorKey: 'legalName' },
+          { header: 'País', render: row => row.countryName || row.countryCode || 'Sin país' },
           { header: 'NIT', render: row => <span className="font-mono text-xs">{row.taxId}</span> },
           { header: 'Plan', accessorKey: 'planName' },
           {
