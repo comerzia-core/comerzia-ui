@@ -1,3 +1,4 @@
+import { CompanyRegionFields } from '../../../generic/components/CompanyRegionFields';
 import { ComerziaModal } from '../../../../components/ui/ComerziaModal';
 import { ComerziaStepper } from '../../../../components/ui/ComerziaStepper';
 import { ComerziaInput } from '../../../../components/ui/ComerziaInput';
@@ -8,7 +9,7 @@ import { useCompanyOnboarding, type CompanyOnboardingOptions } from '../../hooks
 
 export const CreateCompanyWizard = (props: CompanyOnboardingOptions) => {
     const { isOpen } = props;
-    const { step, formData, isSaving, errors, shakeKey, options, isLoadingDicts, catalog, requiresExpiry, steps,
+    const { countries, step, formData, isSaving, errors, shakeKey, options, isLoadingDicts, catalog, requiresExpiry, steps,
         updateCompany, updateOwner, updateSubscription, handleCommercialNameChange, handleNext, handlePrev, handleSubmit, handleClose } = useCompanyOnboarding(props);
     return (
         <ComerziaModal isOpen={isOpen} onClose={() => { if (!isSaving) handleClose(); }} title="Registrar nueva empresa" size="lg">
@@ -22,6 +23,8 @@ export const CreateCompanyWizard = (props: CompanyOnboardingOptions) => {
                 {/* PASO 1: EMPRESA (Antes paso 0) */}
                 {step === 1 && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <CompanyRegionFields countries={countries.data ?? []} countryCode={formData.company.countryCode} timezone={formData.company.timezone}
+                          onChange={(country, timezone) => { updateCompany('countryCode', country); updateCompany('timezone', timezone); }} disabled={isSaving} error={errors.countryCode} />
                         <div className="col-span-full">
                             <ComerziaInput
                                 label="Razón Social" aria-label="Razón Social"
@@ -95,15 +98,7 @@ export const CreateCompanyWizard = (props: CompanyOnboardingOptions) => {
                             error={errors.documentNumber}
                             shakeKey={shakeKey}
                         />
-                        <ComerziaSelect
-                            label="Extensión" aria-label="Extensión"
-                            options={options[DICTIONARIES.DOCUMENT_EXTENSION]}
-                            isLoading={isLoadingDicts}
-                            value={formData.owner.extension || ''}
-                            onChange={(e) => updateOwner('extension', e.target.value)}
-                            error={errors.extension}
-                            shakeKey={shakeKey}
-                        />
+
 
                         <ComerziaInput
                             label="Correo Electrónico" aria-label="Correo Electrónico"

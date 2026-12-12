@@ -1,3 +1,4 @@
+import { CompanyRegionFields } from '../../generic/components/CompanyRegionFields';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Eye, EyeOff, LockKeyhole, Store } from 'lucide-react';
@@ -16,6 +17,12 @@ export function RegistrationPage() {
   const registration = useRegistration();
   const { data: options, isError, refetch } = useRegistrationOptions();
   const plans = usePublicPlans();
+  useEffect(() => {
+    if (!registration.form.countryCode && options?.countries?.length === 1) {
+      registration.change('countryCode', options.countries[0].code);
+      registration.change('timezone', options.countries[0].defaultTimezone);
+    }
+  }, [options, registration]);
   const authenticated = useAuthStore(state => state.isAuthenticated);
   const { form, step, direction, errors, notice, busy, shakeKey, change, next, back, isGoogle, googleRegistration } = registration;
   const [showPassword, setShowPassword] = useState(false);
@@ -72,7 +79,9 @@ export function RegistrationPage() {
               </>
             )}
           </>}
-          {step === 2 && <>{field('commercialName', 'Nombre de tu empresa', 150, 'organization')}{field('branchName', 'Nombre de tu primera tienda', 100, 'off')}
+          {step === 2 && <><CompanyRegionFields countries={options?.countries ?? []} countryCode={form.countryCode} timezone={form.timezone} disabled={busy}
+              onChange={(country, timezone) => { change('countryCode', country); change('timezone', timezone); }} error={errors.countryCode} />
+            {field('commercialName', 'Nombre de tu empresa', 150, 'organization')}{field('branchName', 'Nombre de tu primera tienda', 100, 'off')}
             <div className="public-setup-summary"><div className="public-setup-title"><Store size={19} /><strong>También dejamos listo</strong></div>
               {options ? <><div className="public-setup-register"><CheckCircle2 size={17} /><span>{cashRegisterName}<small>Caja de tu primera tienda · código {options.cashRegisterCode}</small></span></div><p>Todos tus roles incluidos</p><div className="public-role-list">{options.roles.map(role => <span key={role}><Check size={13} />{role}</span>)}</div></> : <p>{isError ? 'No se pudo cargar la configuración.' : 'Preparando tu espacio…'}</p>}
               {isError && <PublicAction type="button" className="public-action--outline" onClick={() => void refetch()}>Reintentar</PublicAction>}
@@ -80,8 +89,9 @@ export function RegistrationPage() {
           </>}
         </div>
         {notice && <div className="public-form-error" role="alert">{notice}{notice.includes('inicia sesión') || notice.includes('iniciar sesión') ? <> <Link to="/login">Ir al acceso</Link></> : null}</div>}
+        {step === 2 && options && !options.countries?.length && <p className="public-form-error" role="status">El registro de empresas no está disponible para nuevos países en este momento.</p>}
         {step === 2 && !freeAvailable && <p className="public-form-error" role="status">{plans.isError ? 'No se pudo verificar el plan Free.' : plans.isPending ? 'Verificando disponibilidad…' : 'El registro Free no está disponible ahora.'}{plans.isError && <PublicAction type="button" onClick={() => void plans.refetch()}>Reintentar</PublicAction>}</p>}
-        <div className="public-step-actions">{step > 0 && <PublicAction type="button" className="public-action--back" onClick={back} disabled={busy}><ArrowLeft size={18} /> Atrás</PublicAction>}<PublicAction type="submit" busy={busy} arrow disabled={step === 2 && (!options || !freeAvailable)}>{busy ? 'Creando tu empresa…' : step === 2 ? 'Crear mi empresa gratis' : 'Continuar'}</PublicAction></div>
+        <div className="public-step-actions">{step > 0 && <PublicAction type="button" className="public-action--back" onClick={back} disabled={busy}><ArrowLeft size={18} /> Atrás</PublicAction>}<PublicAction type="submit" busy={busy} arrow disabled={step === 2 && (!options?.countries?.length || !freeAvailable)}>{busy ? 'Creando tu empresa…' : step === 2 ? 'Crear mi empresa gratis' : 'Continuar'}</PublicAction></div>
       </form><p className="public-account-link">¿Ya tienes una cuenta? <Link to="/login">Inicia sesión</Link></p>
     </>}
   </div></AuthStage>;

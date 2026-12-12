@@ -7,13 +7,17 @@ const plans = [
   { code: 703, name: 'Emprendedor', monthlyPrice: 99, maxBranches: 3, maxUsers: 10, maxProducts: 5000, registrationAvailable: false },
   { code: 704, name: 'Empresa', monthlyPrice: 199, maxBranches: 10, maxUsers: 50, maxProducts: 50000, registrationAvailable: false },
 ].map(plan => ({ ...plan, currency: 'BOB' }));
-const options = { roles: ['DUEÑO', 'ADMINISTRADOR', 'CAJERO', 'VENDEDOR'], branchCode: '001', cashRegisterCode: '001', cashRegisterName: 'CAJA 01 - 001' };
+const country={code:'BO',name:'Bolivia',callingCode:'591',currencyCode:'BOB',locale:'es-BO',defaultTimezone:'America/La_Paz',timezones:['America/La_Paz'],publicRegistrationEnabled:true,minNationalLength:8,maxNationalLength:8};
+const options = { countries: [country], roles: ['DUEÑO', 'ADMINISTRADOR', 'CAJERO', 'VENDEDOR'], branchCode: '001', cashRegisterCode: '001', cashRegisterName: 'CAJA 01 - 001' };
 const profile = { id: 'AccountOpaque', username: 'ana.perez', firstName: 'Ana', fullName: 'Ana Perez', email: 'ana@example.test', roles: ['OWNER', 'BRANCH_MANAGER', 'CASHIER', 'SELLER'], permissions: [], theme: 'cupcake', operational: true, companySettings: { commercialName: 'Mi negocio', timezone: 'America/La_Paz', currencyCode: 'BOB', planTypeCode: 701 } };
 async function mocks(page) {
   await mockAnonymousSession(page);
   await page.route('**/public/plans', route => route.fulfill({ json: plans }));
   await page.route('**/public/registration-options', route => route.fulfill({ json: options }));
   await page.route('**/auth/profile', route => route.fulfill({ json: profile }));
+  await page.route('**/notifications', route => route.fulfill({ json: [] }));
+  await page.route('**/notifications/reconcile', route => route.fulfill({ status: 204 }));
+  await page.route('**/auth/activity', route => route.fulfill({ status: 204 }));
   await page.route('**/tenant/billing/access', route => route.fulfill({ json: { planTypeCode: 701 } }));
   await page.route('**/security/menus/**', route => route.fulfill({ json: [] }));
   await page.route('**/tenant/realtime/stream', route => route.abort());
@@ -78,6 +82,7 @@ test('registration shows fixed roles and caja, submits once with anonymous heade
   expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cupcake');
+  expect(payload.countryCode).toBe('BO');expect(payload.timezone).toBe('America/La_Paz');
   expect(payload.username).toBe('ana.perez'); expect(payload.branchName).toBe('Centro'); expect(payload.roles).toBeUndefined(); expect(payload.planTypeCode).toBeUndefined();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('StrongPassword123!');
 });
@@ -128,4 +133,35 @@ test('mobile access does not download the hidden decorative video or poster', as
   await page.goto('/login', { waitUntil: 'domcontentloaded' }); await expect(page.getByLabel('Usuario o correo electrónico')).toBeVisible();
   if (isMobile) { expect(decorative).toEqual([]); await expect(page.locator('video')).toHaveCount(0); }
   else await expect(page.locator('.public-auth-story .public-media img')).toBeVisible();
+});
+
+test('Bolivia usa zona única informativa y no ofrece extensión de documento',async({page})=>{
+ await page.goto('/register',{waitUntil:'domcontentloaded'});await personal(page);await access(page);
+ await expect(page.getByLabel('Zona horaria',{exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Zona horaria',{exact:true})).toHaveValue('America/La_Paz');
+ await expect(page.getByRole('combobox',{name:'Zona horaria',exact:true})).toHaveCount(0);
+ await expect(page.getByText('Moneda operativa: BOB · Prefijo telefónico: +591',{exact:true})).toBeVisible();
+});
+test('país con varias zonas permite elegir la zona enviada en el registro',async({page})=>{
+ const mexico={...country,code:'MX',name:'México',callingCode:'52',currencyCode:'MXN',locale:'es-MX',defaultTimezone:'America/Mexico_City',timezones:['America/Mexico_City','America/Tijuana']};
+ await page.route('**/public/registration-options',route=>route.fulfill({json:{...options,countries:[country,mexico]}}));
+ let payload;
+ await page.route('**/public/registrations',async route=>{payload=route.request().postDataJSON();await route.fulfill({status:409,json:{code:'registration_conflict'}});});
+ await page.goto('/register',{waitUntil:'domcontentloaded'});await personal(page);await access(page);
+ await page.getByRole('combobox',{name:'País',exact:true}).selectOption('MX');
+ await page.getByRole('combobox',{name:'Zona horaria',exact:true}).selectOption('America/Tijuana');
+ await page.getByLabel('Nombre de tu empresa',{exact:true}).fill('Empresa México');await page.getByLabel('Nombre de tu primera tienda',{exact:true}).fill('Centro');
+ await page.getByRole('button',{name:'Crear mi empresa gratis',exact:true}).click();
+ await expect.poll(()=>payload?.timezone).toBe('America/Tijuana');expect(payload.countryCode).toBe('MX');
+});
+
+
+test('sin países habilitados el alta pública se detiene antes de enviar',async({page})=>{
+ await page.route('**/public/registration-options',route=>route.fulfill({json:{...options,countries:[]}}));
+ const submissions=[];
+ await page.route('**/public/registrations',route=>{submissions.push(route.request().url());return route.fulfill({status:400,json:{code:'registration_unavailable'}});});
+ await page.goto('/register',{waitUntil:'domcontentloaded'});await personal(page);await access(page);
+ await expect(page.getByText('El registro de empresas no está disponible para nuevos países en este momento.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Crear mi empresa gratis',exact:true})).toBeDisabled();
+ expect(submissions).toHaveLength(0);
 });

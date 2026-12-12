@@ -8,7 +8,7 @@ import { catalogService, catalogError } from '../services/catalogService';
 import type { SalePrice, Variant } from '../types';
 import type { ProductNavigationSelection } from '../hooks/useStorefrontNavigation';
 
-export function ProductDialog({ slug, preview, id, currency, selection, onSelection, onClose, onAdd }: { slug: string; preview: boolean; id: string; currency: string;
+export function ProductDialog({ slug, preview, id, currency, locale, selection, onSelection, onClose, onAdd }: { slug: string; preview: boolean; id: string; currency: string; locale?: string;
   selection: ProductNavigationSelection; onSelection: (selection: ProductNavigationSelection, replace?: boolean) => void;
   onClose: () => void; onAdd: (name: string, variant: Variant, price: SalePrice, quantity: number) => boolean }) {
   const { variantPage, variant: variantId, priceType: priceId } = selection;
@@ -29,7 +29,7 @@ export function ProductDialog({ slug, preview, id, currency, selection, onSelect
     }
   }, [data, variant, price, variantId, priceId, variantPage, onSelection]);
   useEffect(() => { setQuantity(1); }, [variantId, priceId, variantPage]);
-  const money = (value: number) => new Intl.NumberFormat('es-BO', { style: 'currency', currency }).format(value);
+  const money = (value: number) => new Intl.NumberFormat(locale || 'es-BO', { style: 'currency', currency }).format(value);
   return <StoreDialog title="Detalle del producto" onClose={onClose} wide>
     {isPending ? <div className="store-state" role="status">Cargando producto…</div> : error || !data ? <p className="store-state" role="alert">{catalogError(error)}</p> : <div className="store-product-detail">
       <div className="store-detail-image"><StoreImage url={variant?.imageUrl || null} alt={data.name} preset="productDetail" sizes="(max-width: 700px) 90vw, 480px" eager /></div>

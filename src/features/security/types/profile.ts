@@ -17,7 +17,6 @@ export interface MyProfileResponse {
   phoneNumber: string | null;
   documentType: DictionaryResponse | null;
   documentNumber: string | null;
-  documentExtension: DictionaryResponse | null;
   address: string | null;
   imageUrl: string | null;
   hasPassword?: boolean;
@@ -31,7 +30,6 @@ export interface UpdateMyProfileRequest {
   phoneNumber?: string;
   documentType?: number | null;
   documentNumber?: string;
-  documentExtension?: number | null;
   address?: string;
   imageUrl?: string | null;
 }

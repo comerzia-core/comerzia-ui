@@ -1,3 +1,5 @@
+import { CompanyRegionFields } from '../../generic/components/CompanyRegionFields';
+import { useCountries } from '../../generic/hooks/useCountries';
 import { Building2, CreditCard, Settings } from 'lucide-react';
 import { formatDateForUser } from '../../../utils/date';
 import { getCardImageUrl } from '../../../utils/image';
@@ -11,6 +13,7 @@ import { PriceTypeSettingsPanel } from '../components/PriceTypeSettingsPanel';
 import { useAuthStore } from '../../../stores/useAuthStore';
 
 export const CompanyProfilePage = () => {
+  const countries = useCountries();
   const canReadPrices = useAuthStore(state => state.hasPermission('ORG_SETTINGS_READ') || state.hasPermission('ORG_SETTINGS_MANAGE'));
   const { profileData, isLoading, isSaving, companyLogo, setCompanyLogo, ticketLogo, setTicketLogo,
     companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, handleSaveSettings,
@@ -28,7 +31,7 @@ export const CompanyProfilePage = () => {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      
+
       {/* TÍTULO PRINCIPAL */}
       <div className="flex justify-between items-center">
         <div>
@@ -49,15 +52,15 @@ export const CompanyProfilePage = () => {
       </div>
       <div role="tabpanel" id={'company-' + tab} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {tab === 'prices' ? <PriceTypeSettingsPanel /> : <>
-        
+
         {/* COLUMNA IZQUIERDA: Info General y Suscripción (Solo Lectura) */}
         {tab === 'general' && <div className="lg:col-span-1 space-y-6">
-          
+
           {/* TARJETA INFO BÁSICA */}
           <div className="card bg-base-100 shadow-sm border border-base-200">
             <div className="card-body p-6">
               <h2 className="card-title text-lg mb-4 text-base-content/80">Identidad Empresarial</h2>
-              
+
               <div className="flex items-center gap-4 mb-4">
                 <div className="avatar">
                   <div className="w-16 h-16 rounded-xl border border-base-300 bg-base-200 flex items-center justify-center">
@@ -93,7 +96,7 @@ export const CompanyProfilePage = () => {
                 <h2 className="card-title text-lg mb-4 text-primary flex items-center gap-2 font-bold">
                   <CreditCard className="w-5 h-5 text-primary" /> Tu Suscripción
                 </h2>
-                
+
                 <div className="space-y-3">
                   <div className="flex justify-between items-center border-b border-base-200 pb-2">
                     <span className="text-sm font-medium text-base-content/70">Plan</span>
@@ -110,7 +113,7 @@ export const CompanyProfilePage = () => {
                       {formatDateForUser(currentSubscription.validUntil)}
                     </span>
                   </div>
-                  
+
                   <div className="pt-3 grid grid-cols-3 gap-2 text-center">
                     <div className="bg-base-200/50 rounded-xl p-2.5 border border-base-200">
                       <p className="text-[10px] uppercase font-bold text-base-content/50 mb-1">Sucursales</p>
@@ -142,23 +145,17 @@ export const CompanyProfilePage = () => {
               </div>
 
               <fieldset disabled={!canManageSettings || isSaving} className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 mb-6">
-                
+
                 {tab === 'general' && <>
-                {/* Zona Horaria y Moneda (Solo lectura) */}
-                <ComerziaInput 
-                  label="Zona Horaria (Predeterminada)" 
-                  name="timezone"
-                  value={formData.timezone} 
-                  onChange={handleChange}
-                  disabled
-                  shakeKey={shakeKey}
-                  error={errors.timezone}
-                />
-                
-                <ComerziaInput 
-                  label="Moneda Principal (ISO)" 
+                <CompanyRegionFields countries={countries.data ?? []} countryCode={formData.countryCode} timezone={formData.timezone} locked
+                  onChange={() => {}} />
+                <p className="text-xs text-base-content/70 md:col-span-2">Para cambiar el país, la moneda o la zona horaria de una empresa existente, solicita una revisión a soporte.</p>
+                <ComerziaInput label="Teléfono administrativo" name="phoneNumber" inputMode="tel" maxLength={14} value={formData.phoneNumber ?? ''} onChange={handleChange}
+                  helperText="Contacto de Comerzia con tu empresa. Escribe el número nacional. Puede ser el mismo que tu WhatsApp público." />
+                <ComerziaInput
+                  label="Moneda Principal (ISO)"
                   name="currencyCode"
-                  value={formData.currencyCode} 
+                  value={formData.currencyCode}
                   onChange={handleChange}
                   disabled
                   shakeKey={shakeKey}
@@ -197,30 +194,30 @@ export const CompanyProfilePage = () => {
                   Facturación e Impuestos
                 </div>
 
-                <ComerziaInput 
-                  label="Nombre del Impuesto" 
+                <ComerziaInput
+                  label="Nombre del Impuesto"
                   name="taxName"
-                  value={formData.taxName} 
+                  value={formData.taxName}
                   onChange={handleChange}
                   placeholder="Ej. IVA"
                   maxLength={20}
                   helperText="Se mostrará en los recibos"
                 />
 
-                <ComerziaInput 
-                  label="Porcentaje de Impuesto (%)" 
+                <ComerziaInput
+                  label="Porcentaje de Impuesto (%)"
                   name="taxPercentage"
                   type="number"
-                  value={formData.taxPercentage} 
+                  value={formData.taxPercentage}
                   onChange={handleChange}
                   placeholder="0.00"
                 />
 
                 <div className="md:col-span-2">
-                  <ComerziaInput 
-                    label="Mensaje al pie del Ticket" 
+                  <ComerziaInput
+                    label="Mensaje al pie del Ticket"
                     name="ticketFooterText"
-                    value={formData.ticketFooterText} 
+                    value={formData.ticketFooterText}
                     onChange={handleChange}
                     placeholder="¡Gracias por su preferencia! Vuelva pronto..."
                   />
@@ -232,11 +229,11 @@ export const CompanyProfilePage = () => {
                   Inventario y Reabastecimiento por Defecto
                 </div>
 
-                <ComerziaInput 
-                  label="Stock Mínimo por Defecto" 
+                <ComerziaInput
+                  label="Stock Mínimo por Defecto"
                   name="defaultMinStock"
                   type="number"
-                  value={formData.defaultMinStock ?? 0} 
+                  value={formData.defaultMinStock ?? 0}
                   onChange={handleChange}
                   placeholder="0"
                   min={0}
@@ -245,11 +242,11 @@ export const CompanyProfilePage = () => {
                   shakeKey={shakeKey}
                 />
 
-                <ComerziaInput 
-                  label="Stock Ideal por Defecto" 
+                <ComerziaInput
+                  label="Stock Ideal por Defecto"
                   name="defaultIdealStock"
                   type="number"
-                  value={formData.defaultIdealStock ?? 0} 
+                  value={formData.defaultIdealStock ?? 0}
                   onChange={handleChange}
                   placeholder="0"
                   min={0}

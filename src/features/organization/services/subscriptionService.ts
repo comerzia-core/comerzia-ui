@@ -7,7 +7,7 @@ export const subscriptionService = {
   },
   async submit(quote: SubscriptionQuote, requestKey: string, reference: string, receipt: File | null): Promise<SubscriptionPayment> {
     const body = new FormData();
-    body.append('request', new Blob([JSON.stringify({ requestKey, planTypeCode: quote.planTypeCode, months: quote.months, expectedAmount: quote.amount, reference })], { type: 'application/json' }));
+    body.append('request', new Blob([JSON.stringify({ requestKey, planTypeCode: quote.planTypeCode, months: quote.months, expectedAmount: quote.amount, quoteFingerprint: quote.fingerprint, reference })], { type: 'application/json' }));
     if (receipt) body.append('receipt', await compressImageFile(receipt, { format: 'image/jpeg', maxDimension: 1920 }));
     return (await api.post<SubscriptionPayment>('/tenant/billing/requests', body, { headers: { 'Content-Type': undefined } })).data;
   },

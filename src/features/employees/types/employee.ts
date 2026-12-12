@@ -6,7 +6,6 @@ export interface PersonDetails {
   maternalSurname?: string;
   documentType?: number;
   documentNumber?: string;
-  extension?: number;
   phoneNumber?: string;
   email?: string;
 }
@@ -62,7 +61,6 @@ export interface EmployeeDetailResponse {
   maternalSurname?: string;
   documentType: DictionaryResponse | null;
   documentNumber: string;
-  documentExtension: DictionaryResponse | null;
   phoneNumber: string;
   email: string;
   branchId: string;

@@ -3,6 +3,8 @@ export interface SaasCompanyListResponse {
     legalName: string;
     commercialName: string;
     taxId: string;
+        countryCode: string;
+        timezone: string;
     currentPlanName: string;
     status: boolean;
 }
@@ -76,6 +78,8 @@ export interface CreateCompanyDetails {
     commercialName: string;
     slug: string | null;
     taxId: string;
+        countryCode: string;
+        timezone: string;
 }
 
 export interface CreateOwnerDetails {
@@ -84,7 +88,6 @@ export interface CreateOwnerDetails {
     maternalSurname?: string;
     documentType: string | number | null;
     documentNumber: string;
-    extension?: string | number | null;
     email: string;
     phoneNumber: string;
 }

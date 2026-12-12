@@ -19,7 +19,7 @@ import { SaasAuditPage } from '../features/saas/pages/SaasAuditPage';
 import { SaasRecoveryPage } from '../features/saas/pages/SaasRecoveryPage';
 import { SaasTechnicalPage } from '../features/saas/pages/SaasTechnicalPage';
 import { SaasPlatformSettingsPage } from '../features/saas/pages/SaasPlatformSettingsPage';
-import { SaasCitiesPage } from '../features/saas/pages/SaasCitiesPage';
+import { SaasCountriesPage } from '../features/saas/pages/SaasCountriesPage';
 import { SaasBillingHistoryPage } from '../features/saas/pages/SaasBillingHistoryPage';
 import { SaasBillingSettingsPage } from '../features/saas/pages/SaasBillingSettingsPage';
 import { SubscriptionPage } from '../features/organization/pages/SubscriptionPage';
@@ -141,9 +141,8 @@ export default function PrivateRouter() {
                 <Route path="/saas/system/platform-settings" element={<SaasPlatformSettingsPage />} />
                 <Route path="/saas/platform-settings" element={<SaasPlatformSettingsPage />} />
               </Route>
-              <Route element={<PermissionGuard code="GEN_CITIES_READ" />}>
-                <Route path="/saas/system/cities" element={<SaasCitiesPage />} />
-                <Route path="/saas/cities" element={<SaasCitiesPage />} />
+              <Route element={<PermissionGuard code="GEN_COUNTRIES_READ" />}>
+                <Route path="/saas/system/countries" element={<SaasCountriesPage />} />
               </Route>
               <Route path="/saas/*" element={<NotFoundPage />} />
             </Route>

@@ -57,7 +57,7 @@ export const formatDateForUser = (utcString: string | null | undefined, timezone
         const date = new Date(normalized);
         if (isNaN(date.getTime())) return utcString;
 
-        return new Intl.DateTimeFormat('es-ES', {
+        return new Intl.DateTimeFormat(useAuthStore.getState().userProfile?.companySettings?.locale || 'es-BO', {
             timeZone: tz,
             year: 'numeric',
             month: 'short',
@@ -85,7 +85,7 @@ export const formatTimeForUser = (utcString: string | null | undefined, timezone
         const date = new Date(normalized);
         if (isNaN(date.getTime())) return utcString;
 
-        return new Intl.DateTimeFormat('es-ES', {
+        return new Intl.DateTimeFormat(useAuthStore.getState().userProfile?.companySettings?.locale || 'es-BO', {
             timeZone: tz,
             hour: '2-digit',
             minute: '2-digit',

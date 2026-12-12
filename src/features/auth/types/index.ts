@@ -30,6 +30,8 @@ export interface CompanySettings {
     id: string;
     commercialName: string;
     timezone: string;
+  locale?: string;
+  countryCode?: string;
     currencyCode: string;
     logoUrl: string | null;
     companyLogoUrl?: string | null;

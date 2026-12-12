@@ -1,9 +1,7 @@
+import { useCountries } from '../../generic/hooks/useCountries';
 import { lazy, Suspense, useState } from 'react';
 import { Check, ExternalLink, Eye, Globe } from 'lucide-react';
 import { ComerziaInput } from '../../../components/ui/ComerziaInput';
-import { ComerziaSelect } from '../../../components/ui/ComerziaSelect';
-import { DICTIONARIES } from '../../../config/dictionaries';
-import { useLoadDictionaries } from '../../../hooks/useLoadDictionaries';
 import { ComerziaSwitch } from '../../../components/ui/ComerziaSwitch';
 import { ComerziaModal } from '../../../components/ui/ComerziaModal';
 import { ComerziaButton } from '../../../components/ui/ComerziaButton';
@@ -20,7 +18,7 @@ export function PublicCatalogSettings() {
 function CatalogEditor() {
   const state = useCatalogAdministration();
   const { data, draft, busy } = state;
-  const countries = useLoadDictionaries([DICTIONARIES.CATALOG_PHONE_COUNTRY]);
+  const countries = useCountries();
   const canManage = useAuthStore(store => store.hasPermission('ORG_PUBLIC_CATALOG_MANAGE'));
   const canPublish = useAuthStore(store => store.hasPermission('ORG_PUBLIC_CATALOG_PUBLISH'));
   const [preview, setPreview] = useState(false);
@@ -34,8 +32,8 @@ function CatalogEditor() {
     <div className="grid sm:grid-cols-2 gap-4"><ComerziaInput label="Nombre público" maxLength={150} value={draft.title} onChange={event => state.change('title', event.target.value)} disabled={!canManage || busy} isRequired shakeKey={state.shakeKey} />
       <ComerziaInput label="Dirección del catálogo" maxLength={60} value={draft.slug} onChange={event => state.change('slug', event.target.value)} helperText="Ejemplo: mi-tienda" disabled={!canManage || busy} isRequired shakeKey={state.shakeKey} />
       <ComerziaInput label="Descripción breve" maxLength={500} value={draft.description} onChange={event => state.change('description', event.target.value)} disabled={!canManage || busy} />
-      <ComerziaSelect label="País de WhatsApp" options={countries.options[DICTIONARIES.CATALOG_PHONE_COUNTRY] || []} value={draft.whatsappCountry || ''} onChange={event => state.change('whatsappCountry', event.target.value)} disabled={!canManage || busy} isLoading={countries.isLoading} isRequired shakeKey={state.shakeKey} />
-      <ComerziaInput label="WhatsApp comercial" inputMode="tel" maxLength={14} placeholder="Número de contacto" value={draft.whatsapp || ''} onChange={event => state.change('whatsapp', event.target.value.replace(/[^0-9]/g, ''))} helperText="Solo el número local; el prefijo se agrega automáticamente." disabled={!canManage || busy} isRequired shakeKey={state.shakeKey} /></div>
+
+      <ComerziaInput label="WhatsApp comercial" inputMode="tel" maxLength={14} placeholder="Número de contacto" value={draft.whatsapp || ''} onChange={event => state.change('whatsapp', event.target.value.replace(/[^0-9]/g, ''))} helperText={`Prefijo +${countries.data?.find(country => country.code === draft.whatsappCountry)?.callingCode ?? '…'} de la empresa. Solo escribe el número nacional.`} disabled={!canManage || busy} isRequired shakeKey={state.shakeKey} /></div>
     <div className="flex flex-wrap gap-6"><label className="flex items-center gap-3 text-sm"><ComerziaSwitch checked={draft.showPaymentQr} disabled={!canManage || busy} onChange={() => state.change('showPaymentQr', !draft.showPaymentQr)} />Mostrar QR de pago de mi empresa</label></div>
     <div className="flex flex-wrap gap-2">{canManage && <BtnSave label="Guardar borrador" onClick={() => { void state.save(); }} isLoading={busy} />}
       <BtnDetails label="Previsualizar" disabled={busy || changed || data.draft.revision === 0} onClick={() => setPreview(true)} />

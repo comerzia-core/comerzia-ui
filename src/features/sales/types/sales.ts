@@ -72,7 +72,7 @@ export interface SaleDetailResponse {
   productVariantId: string; // ID Ofuscado de la variante
   productName: string;
   variantName?: string;
-  
+
   // Receipt Context
   measureUnitName?: string;
   equivalenceFactor?: number;
@@ -80,7 +80,7 @@ export interface SaleDetailResponse {
   receiptUnitPrice?: number;
   receiptSuggestedUnitPrice?: number;
   priceTypeId?: string;
-  
+
   // Physical & Return Context
   physicalQuantity?: number;
   returnedQuantity?: number;
@@ -115,7 +115,6 @@ export interface CustomerProfileResponse {
   fullName?: string;
   documentType: number;
   documentNumber: string;
-  documentExtension?: number;
   phoneNumber?: string;
   email?: string;
   address?: string;
@@ -238,7 +237,6 @@ export interface CreateCustomerRequest {
   businessName?: string;
   documentType?: number;
   documentNumber?: string;
-  documentExtension?: number;
   phoneNumber?: string;
   email?: string;
   address?: string;
@@ -253,7 +251,6 @@ export interface UpdateCustomerRequest {
   businessName?: string;
   documentType?: number;
   documentNumber?: string;
-  documentExtension?: number;
   phoneNumber?: string;
   email?: string;
   address?: string;
