@@ -26,6 +26,11 @@ import { useToast } from '../../../context/ToastContext';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import {
+  buildDemandPeriodParams,
+  getCurrentYearMonth,
+  type DemandPeriodMode
+} from '../../../utils/demandPeriod';
+import {
   BrainCircuit,
   Store,
   Calendar,
@@ -60,7 +65,10 @@ export interface DemandReportRowItem extends DemandReportResponse {
 const HISTORY_PERIOD_OPTIONS = [
   { value: '30', label: 'Últimos 30 días' },
   { value: '90', label: 'Últimos 90 días' },
-  { value: '180', label: 'Últimos 180 días' }
+  { value: '180', label: 'Últimos 180 días' },
+  { value: '365', label: 'Último año' },
+  { value: 'MONTH', label: 'Mes específico' },
+  { value: 'CUSTOM', label: 'Rango personalizado' }
 ];
 
 // Opciones de filtro por estado de rotación
@@ -178,7 +186,9 @@ export const DemandForecastingPage = () => {
   const { error: toastError } = useToast();
   const { userProfile } = useAuthStore();
   const currencyCode = userProfile?.companySettings?.currencyCode || 'USD';
-  const companyInventoryTrackingEnabled = userProfile?.companySettings?.inventoryTrackingEnabled ?? true;
+  const companyInventoryTrackingEnabled =
+    (userProfile?.companySettings?.inventoryTrackingAllowedByPlan ?? true)
+    && (userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
 
   // Formateo de moneda
   const formatMoney = (amount: number | string | undefined | null): string => {
@@ -189,9 +199,20 @@ export const DemandForecastingPage = () => {
   // Sucursales y Período
   const [branches, setBranches] = useState<TenantActiveBranchResponse[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
-  const [daysHistory, setDaysHistory] = useState<number>(90);
+  const [periodMode, setPeriodMode] = useState<DemandPeriodMode>('90');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentYearMonth());
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
   const [isLoadingBranches, setIsLoadingBranches] = useState<boolean>(true);
   const [isBranchesInitialized, setIsBranchesInitialized] = useState<boolean>(false);
+
+  const periodQuery = buildDemandPeriodParams(periodMode, selectedMonth, customStartDate, customEndDate);
+  const periodDescription = periodQuery.startDate && periodQuery.endDate
+    ? `del ${periodQuery.startDate} al ${periodQuery.endDate}`
+    : `de los últimos ${periodQuery.daysHistory ?? 90} días`;
+  const periodBadgeLabel = periodQuery.startDate && periodQuery.endDate
+    ? `${periodQuery.startDate} a ${periodQuery.endDate}`
+    : `${periodQuery.daysHistory ?? 90} días`;
 
   // Categorías, Segmentos (Rubros) y Marcas
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
@@ -299,11 +320,14 @@ export const DemandForecastingPage = () => {
 
   // 5. Cargar KPIs de demanda
   const loadMetrics = async (background = false) => {
+    if (!periodQuery.ready) return;
     if (!background) setIsLoadingMetrics(true);
     try {
       const res = await commercialService.getDemandMetrics({
         branchId: selectedBranchId || undefined,
-        daysHistory,
+        daysHistory: periodQuery.daysHistory,
+        startDate: periodQuery.startDate,
+        endDate: periodQuery.endDate,
         categoryId: selectedCategoryId || undefined,
         segmentId: selectedSegmentId || undefined,
         brandId: selectedBrandId || undefined
@@ -320,11 +344,14 @@ export const DemandForecastingPage = () => {
 
   // 6. Cargar Gráficas (Tendencia y Matriz BCG)
   const loadCharts = async (background = false) => {
+    if (!periodQuery.ready) return;
     if (!background) setIsLoadingCharts(true);
     try {
       const res = await commercialService.getDemandCharts({
         branchId: selectedBranchId || undefined,
-        daysHistory,
+        daysHistory: periodQuery.daysHistory,
+        startDate: periodQuery.startDate,
+        endDate: periodQuery.endDate,
         categoryId: selectedCategoryId || undefined,
         segmentId: selectedSegmentId || undefined,
         brandId: selectedBrandId || undefined
@@ -341,6 +368,7 @@ export const DemandForecastingPage = () => {
 
   // 7. Cargar Reporte Paginado
   const loadReport = async (targetPage = page, targetSize = size, background = false) => {
+    if (!periodQuery.ready) return;
     if (!background) setIsLoadingReport(true);
     try {
       const res = await commercialService.getDemandReport({
@@ -348,7 +376,9 @@ export const DemandForecastingPage = () => {
         categoryId: selectedCategoryId || undefined,
         segmentId: selectedSegmentId || undefined,
         brandId: selectedBrandId || undefined,
-        daysHistory,
+        daysHistory: periodQuery.daysHistory,
+        startDate: periodQuery.startDate,
+        endDate: periodQuery.endDate,
         page: targetPage,
         size: targetSize
       });
@@ -392,7 +422,10 @@ export const DemandForecastingPage = () => {
   }, [
     isBranchesInitialized,
     selectedBranchId,
-    daysHistory,
+    periodMode,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
     selectedCategoryId,
     selectedSegmentId,
     selectedBrandId,
@@ -402,14 +435,17 @@ export const DemandForecastingPage = () => {
 
   // Consultar métricas y gráficas al cambiar contexto principal
   useEffect(() => {
-    if (!isBranchesInitialized) return;
+    if (!isBranchesInitialized || !periodQuery.ready) return;
     loadMetrics();
     loadCharts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isBranchesInitialized,
     selectedBranchId,
-    daysHistory,
+    periodMode,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
     selectedCategoryId,
     selectedSegmentId,
     selectedBrandId
@@ -417,13 +453,16 @@ export const DemandForecastingPage = () => {
 
   // Consultar reporte al cambiar cualquier filtro o paginación
   useEffect(() => {
-    if (!isBranchesInitialized) return;
+    if (!isBranchesInitialized || !periodQuery.ready) return;
     loadReport(page, size);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isBranchesInitialized,
     selectedBranchId,
-    daysHistory,
+    periodMode,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
     selectedCategoryId,
     selectedSegmentId,
     selectedBrandId,
@@ -585,19 +624,59 @@ export const DemandForecastingPage = () => {
         </div>
 
         {/* Barra superior de controles: Sucursal y Período */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3">
           {/* Selector de Período Histórico */}
-          <div className="w-full sm:w-56">
+          <div className="w-full sm:w-52">
             <label className="text-xs font-bold text-base-content/70 block mb-1 flex items-center gap-1.5">
               <Calendar size={14} className="text-primary" />
               Período de Análisis:
             </label>
             <ComerziaSelect
-              value={String(daysHistory)}
-              onChange={e => setDaysHistory(Number(e.target.value))}
+              value={periodMode}
+              onChange={e => setPeriodMode(e.target.value as DemandPeriodMode)}
               options={HISTORY_PERIOD_OPTIONS}
             />
           </div>
+
+          {periodMode === 'MONTH' && (
+            <div className="w-full sm:w-44">
+              <label className="text-xs font-bold text-base-content/70 block mb-1">
+                Mes:
+              </label>
+              <ComerziaInput
+                type="month"
+                value={selectedMonth}
+                onChange={e => setSelectedMonth(e.target.value)}
+                error={periodQuery.error}
+              />
+            </div>
+          )}
+
+          {periodMode === 'CUSTOM' && (
+            <>
+              <div className="w-full sm:w-40">
+                <label className="text-xs font-bold text-base-content/70 block mb-1">
+                  Desde:
+                </label>
+                <ComerziaInput
+                  type="date"
+                  value={customStartDate}
+                  onChange={e => setCustomStartDate(e.target.value)}
+                />
+              </div>
+              <div className="w-full sm:w-40">
+                <label className="text-xs font-bold text-base-content/70 block mb-1">
+                  Hasta:
+                </label>
+                <ComerziaInput
+                  type="date"
+                  value={customEndDate}
+                  onChange={e => setCustomEndDate(e.target.value)}
+                  error={periodQuery.error}
+                />
+              </div>
+            </>
+          )}
 
           {/* Selector de Sucursal */}
           <div className="w-full sm:w-64">
@@ -762,7 +841,7 @@ export const DemandForecastingPage = () => {
                 </div>
               </div>
               <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
-                En los últimos {daysHistory} días
+                Período: {periodBadgeLabel}
               </span>
             </div>
 
@@ -1021,7 +1100,7 @@ export const DemandForecastingPage = () => {
                           Curva de Tendencia de Demanda
                         </h3>
                         <p className="text-[11px] text-base-content/60">
-                          Comportamiento histórico y picos de venta de los últimos {daysHistory} días
+                          Comportamiento histórico y picos de venta {periodDescription}
                         </p>
                       </div>
                     </div>
@@ -1053,7 +1132,7 @@ export const DemandForecastingPage = () => {
                     <span className="w-2.5 h-2.5 rounded-full bg-primary" />
                     <span>Volumen de salida acumulado</span>
                   </span>
-                  <span className="font-mono text-[11px]">Intervalo: {daysHistory} días</span>
+                  <span className="font-mono text-[11px]">Intervalo: {periodBadgeLabel}</span>
                 </div>
               </div>
             </div>

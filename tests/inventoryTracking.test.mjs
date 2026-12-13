@@ -5,6 +5,10 @@ import {
   INVENTORY_ONLY_ROUTES,
   isEffectiveInventoryTrackingEnabled,
 } from '../src/utils/menuFilter.ts';
+import {
+  buildDemandPeriodParams,
+  resolveMonthRange,
+} from '../src/utils/demandPeriod.ts';
 
 const sampleMenu = [
   {
@@ -90,4 +94,28 @@ test('Plan Free fuerza Modo Sin Stock aunque el flag de configuración viniera e
     isEffectiveInventoryTrackingEnabled({ inventoryTrackingAllowedByPlan: true, inventoryTrackingEnabled: true }),
     true
   );
+});
+
+test('resolveMonthRange calcula exactamente el inicio y fin de cada mes (incluyendo años bisiestos)', () => {
+  assert.deepEqual(resolveMonthRange('2025-01'), { startDate: '2025-01-01', endDate: '2025-01-31' });
+  assert.deepEqual(resolveMonthRange('2025-02'), { startDate: '2025-02-01', endDate: '2025-02-28' });
+  assert.deepEqual(resolveMonthRange('2024-02'), { startDate: '2024-02-01', endDate: '2024-02-29' });
+  assert.deepEqual(resolveMonthRange('2026-04'), { startDate: '2026-04-01', endDate: '2026-04-30' });
+  assert.equal(resolveMonthRange('2026-13'), null);
+});
+
+test('buildDemandPeriodParams soporta ventana móvil, mes específico y rango personalizado con validación', () => {
+  assert.deepEqual(buildDemandPeriodParams('90', '2026-03', '', ''), { ready: true, daysHistory: 90 });
+  assert.deepEqual(buildDemandPeriodParams('MONTH', '2025-01', '', ''), {
+    ready: true,
+    startDate: '2025-01-01',
+    endDate: '2025-01-31',
+  });
+  assert.deepEqual(buildDemandPeriodParams('CUSTOM', '2026-03', '2026-03-01', '2026-03-15'), {
+    ready: true,
+    startDate: '2026-03-01',
+    endDate: '2026-03-15',
+  });
+  assert.equal(buildDemandPeriodParams('CUSTOM', '2026-03', '2026-03-15', '2026-03-01').ready, false);
+  assert.ok(buildDemandPeriodParams('CUSTOM', '2026-03', '2026-03-15', '2026-03-01').error);
 });

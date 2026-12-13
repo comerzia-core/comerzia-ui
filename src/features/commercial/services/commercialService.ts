@@ -478,6 +478,8 @@ export const commercialService = {
   getDemandMetrics: async (params: {
     branchId?: string;
     daysHistory?: number;
+    startDate?: string;
+    endDate?: string;
     categoryId?: string;
     segmentId?: string;
     brandId?: string;
@@ -485,6 +487,8 @@ export const commercialService = {
     const query = new URLSearchParams();
     if (params.branchId && params.branchId.trim()) query.append('branchId', params.branchId.trim());
     if (params.daysHistory !== undefined) query.append('daysHistory', String(params.daysHistory));
+    if (params.startDate && params.startDate.trim()) query.append('startDate', params.startDate.trim());
+    if (params.endDate && params.endDate.trim()) query.append('endDate', params.endDate.trim());
     if (params.categoryId && params.categoryId.trim()) query.append('categoryId', params.categoryId.trim());
     if (params.segmentId && params.segmentId.trim()) query.append('segmentId', params.segmentId.trim());
     if (params.brandId && params.brandId.trim()) query.append('brandId', params.brandId.trim());
@@ -496,6 +500,8 @@ export const commercialService = {
   getDemandCharts: async (params: {
     branchId?: string;
     daysHistory?: number;
+    startDate?: string;
+    endDate?: string;
     categoryId?: string;
     segmentId?: string;
     brandId?: string;
@@ -503,6 +509,8 @@ export const commercialService = {
     const query = new URLSearchParams();
     if (params.branchId && params.branchId.trim()) query.append('branchId', params.branchId.trim());
     if (params.daysHistory !== undefined) query.append('daysHistory', String(params.daysHistory));
+    if (params.startDate && params.startDate.trim()) query.append('startDate', params.startDate.trim());
+    if (params.endDate && params.endDate.trim()) query.append('endDate', params.endDate.trim());
     if (params.categoryId && params.categoryId.trim()) query.append('categoryId', params.categoryId.trim());
     if (params.segmentId && params.segmentId.trim()) query.append('segmentId', params.segmentId.trim());
     if (params.brandId && params.brandId.trim()) query.append('brandId', params.brandId.trim());
@@ -517,6 +525,8 @@ export const commercialService = {
     segmentId?: string;
     brandId?: string;
     daysHistory?: number;
+    startDate?: string;
+    endDate?: string;
     page?: number;
     size?: number;
     sort?: string;
@@ -527,6 +537,8 @@ export const commercialService = {
     if (params.segmentId && params.segmentId.trim()) query.append('segmentId', params.segmentId.trim());
     if (params.brandId && params.brandId.trim()) query.append('brandId', params.brandId.trim());
     if (params.daysHistory !== undefined) query.append('daysHistory', String(params.daysHistory));
+    if (params.startDate && params.startDate.trim()) query.append('startDate', params.startDate.trim());
+    if (params.endDate && params.endDate.trim()) query.append('endDate', params.endDate.trim());
     if (params.page !== undefined) query.append('page', String(params.page));
     if (params.size !== undefined) query.append('size', String(params.size));
     if (params.sort && params.sort.trim()) query.append('sort', params.sort.trim());
