@@ -40,6 +40,7 @@ export interface CompanySettings {
     saleCustomerRegistrationEnabled?: boolean;
     receiptPrintingEnabled?: boolean;
     inventoryTrackingEnabled?: boolean;
+    inventoryTrackingAllowedByPlan?: boolean;
     planTypeCode?: number;
     planTypeName?: string;
 }

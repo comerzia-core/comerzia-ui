@@ -1,5 +1,18 @@
 import type { MenuItem } from '../features/auth/types';
 
+export interface InventorySettingsSnapshot {
+    inventoryTrackingEnabled?: boolean;
+    inventoryTrackingAllowedByPlan?: boolean;
+}
+
+export const isEffectiveInventoryTrackingEnabled = (
+    companySettings?: InventorySettingsSnapshot | null
+): boolean => {
+    const allowedByPlan = companySettings?.inventoryTrackingAllowedByPlan ?? true;
+    const enabledInSettings = companySettings?.inventoryTrackingEnabled ?? true;
+    return allowedByPlan && enabledInSettings;
+};
+
 export const INVENTORY_ONLY_ROUTES = new Set([
     '/commercial/stock-query',
     '/commercial/stock-movements',

@@ -71,7 +71,10 @@ import { ReturnsPage } from "../features/sales/pages/ReturnsPage";
 const ProfileLayout = () => isPlatformUser(useAuthStore(state => state.userProfile)) ? <SaasLayout /> : <DashboardLayout />;
 
 const InventoryTrackingGuard = () => {
-  const inventoryTrackingEnabled = useAuthStore(state => state.userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
+  const inventoryTrackingEnabled = useAuthStore(state =>
+    (state.userProfile?.companySettings?.inventoryTrackingAllowedByPlan ?? true)
+    && (state.userProfile?.companySettings?.inventoryTrackingEnabled ?? true)
+  );
   return inventoryTrackingEnabled ? <Outlet /> : <Navigate to="/dashboard" replace />;
 };
 

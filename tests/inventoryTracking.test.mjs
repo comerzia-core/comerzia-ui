@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { filterMenuTree, INVENTORY_ONLY_ROUTES } from '../src/utils/menuFilter.ts';
+import {
+  filterMenuTree,
+  INVENTORY_ONLY_ROUTES,
+  isEffectiveInventoryTrackingEnabled,
+} from '../src/utils/menuFilter.ts';
 
 const sampleMenu = [
   {
@@ -68,4 +72,22 @@ test('Modo Sin Stock oculta las 7 rutas exclusivas de inventario, mantiene Pron�
 
   const financeRoutes = filtered[1].children.map((item) => item.route);
   assert.deepEqual(financeRoutes, ['/finance/cashflow']);
+});
+
+test('Plan Free fuerza Modo Sin Stock aunque el flag de configuración viniera en true; al subir a Inicial espera activación manual', () => {
+  // Plan Free: bloqueado por plan
+  assert.equal(
+    isEffectiveInventoryTrackingEnabled({ inventoryTrackingAllowedByPlan: false, inventoryTrackingEnabled: true }),
+    false
+  );
+  // Recién subido a Plan Inicial (flag apagado por venir de Free): sigue en Modo Sin Stock hasta activar manualmente
+  assert.equal(
+    isEffectiveInventoryTrackingEnabled({ inventoryTrackingAllowedByPlan: true, inventoryTrackingEnabled: false }),
+    false
+  );
+  // Plan Inicial con switch activado manualmente: Modo Con Stock activo
+  assert.equal(
+    isEffectiveInventoryTrackingEnabled({ inventoryTrackingAllowedByPlan: true, inventoryTrackingEnabled: true }),
+    true
+  );
 });

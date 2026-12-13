@@ -33,6 +33,7 @@ export interface TenantCompanyProfileResponse {
   saleCustomerRegistrationEnabled?: boolean;
   receiptPrintingEnabled?: boolean;
   inventoryTrackingEnabled?: boolean;
+  inventoryTrackingAllowedByPlan?: boolean;
 
   // Subscription
   currentSubscription: TenantSubscriptionResponse;

@@ -1,7 +1,8 @@
 import { CompanyRegionFields } from '../../generic/components/CompanyRegionFields';
 import { useCountries } from '../../generic/hooks/useCountries';
 import { useState } from 'react';
-import { Building2, CreditCard, Settings } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, CreditCard, Lock, Settings, Sparkles } from 'lucide-react';
 import { formatDateForUser } from '../../../utils/date';
 import { getCardImageUrl } from '../../../utils/image';
 import { ComerziaSwitch } from '../../../components/ui/ComerziaSwitch';
@@ -21,7 +22,8 @@ export const CompanyProfilePage = () => {
     companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, handleSaveSettings,
     tab, setTab, canManageSettings } = useCompanyProfileSettings();
   const [pendingInventoryToggle, setPendingInventoryToggle] = useState<boolean | null>(null);
-  const inventoryTrackingEnabled = formData.inventoryTrackingEnabled ?? true;
+  const inventoryTrackingAllowedByPlan = profileData?.inventoryTrackingAllowedByPlan ?? true;
+  const inventoryTrackingEnabled = inventoryTrackingAllowedByPlan && (formData.inventoryTrackingEnabled ?? true);
 
   if (isLoading || !profileData) {
     return (
@@ -266,21 +268,49 @@ export const CompanyProfilePage = () => {
                 </div>
 
                 <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-3.5 bg-base-200/50 rounded-xl border border-base-200 flex items-center justify-between sm:col-span-2">
+                  <div className="p-3.5 bg-base-200/50 rounded-xl border border-base-200 flex items-center justify-between gap-3 sm:col-span-2">
                     <div className="pr-3">
-                      <span className="text-xs text-base-content font-bold block">
-                        Control de Inventario y Stock
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-base-content font-bold">
+                          Control de Inventario y Stock
+                        </span>
+                        {!inventoryTrackingAllowedByPlan ? (
+                          <span className="badge badge-warning badge-xs font-bold gap-1">
+                            <Lock className="w-2.5 h-2.5" />
+                            Plan Inicial
+                          </span>
+                        ) : !inventoryTrackingEnabled ? (
+                          <span className="badge badge-info badge-outline badge-xs font-semibold gap-1">
+                            <Sparkles className="w-2.5 h-2.5" />
+                            Disponible para activar
+                          </span>
+                        ) : null}
+                      </div>
                       <span className="text-[11px] text-base-content/60 block mt-0.5">
-                        {inventoryTrackingEnabled
-                          ? 'Activo: requiere entradas de stock con costo para vender y habilita reportes de inventario y ganancia neta.'
-                          : 'Desactivado (Modo Sin Stock): permite vender con solo crear producto, variantes y precios. Se ocultan los módulos de inventario y métricas de costo/ganancia.'}
+                        {!inventoryTrackingAllowedByPlan
+                          ? 'Tu plan Free opera en Modo Sin Stock (solo ventas y analítica de demanda). Mejora al plan Inicial para desbloquear control de existencias, costo base y dashboards de ganancia neta.'
+                          : inventoryTrackingEnabled
+                            ? 'Activo: requiere entradas de stock con costo para vender y habilita reportes de inventario y ganancia neta.'
+                            : 'Desactivado (Modo Sin Stock): permite vender con solo crear producto, variantes y precios. Puedes activar el control de stock cuando estés listo para cargar tu inventario inicial.'}
                       </span>
+                      {!inventoryTrackingAllowedByPlan && (
+                        <Link
+                          to="/organization/subscription"
+                          className="btn btn-xs btn-primary btn-outline mt-2 gap-1"
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          Ver planes
+                        </Link>
+                      )}
                     </div>
                     <ComerziaSwitch
-                      disabled={!canManageSettings || isSaving}
+                      disabled={!canManageSettings || isSaving || !inventoryTrackingAllowedByPlan}
                       checked={inventoryTrackingEnabled}
-                      onChange={() => setPendingInventoryToggle(!inventoryTrackingEnabled)}
+                      onChange={() => {
+                        if (inventoryTrackingAllowedByPlan) {
+                          setPendingInventoryToggle(!inventoryTrackingEnabled);
+                        }
+                      }}
                     />
                   </div>
 

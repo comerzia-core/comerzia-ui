@@ -19,4 +19,4 @@ export const getMyMenuTree = async (): Promise<MenuItem[]> => {
     return Array.isArray(payload) ? payload : [payload];
 };
 
-export { INVENTORY_ONLY_ROUTES, filterMenuTree } from '../utils/menuFilter';
+export { INVENTORY_ONLY_ROUTES, filterMenuTree, isEffectiveInventoryTrackingEnabled } from '../utils/menuFilter';
