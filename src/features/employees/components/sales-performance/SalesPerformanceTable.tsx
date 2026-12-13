@@ -13,6 +13,7 @@ import {
   ChevronsRight
 } from 'lucide-react';
 import { getThumbnailUrl } from '../../../../utils/image';
+import { useAuthStore } from '../../../../stores/useAuthStore';
 
 interface Props {
   data: SellerPerformanceAuditResponse[];
@@ -43,6 +44,9 @@ export const SalesPerformanceTable: React.FC<Props> = ({
   onMobileCardTap,
   onViewDetails
 }) => {
+  const inventoryTrackingEnabled = useAuthStore(state => state.userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
+  const showProfitMetrics = inventoryTrackingEnabled && (data.length === 0 || data.some(item => item.netProfit !== null));
+
   const formatMoney = (amount: number | null | undefined): string => {
     const num = Number(amount) || 0;
     return `${currencyCode} ${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -195,35 +199,37 @@ export const SalesPerformanceTable: React.FC<Props> = ({
         </span>
       )
     },
-    {
-      header: 'Costo (COGS)',
-      className: 'text-right font-mono',
-      render: item => (
-        <span className="text-xs font-mono text-base-content/60 block text-right">
-          {formatMoney(item.costOfGoodsSold)}
-        </span>
-      )
-    },
-    {
-      header: 'Ganancia Neta',
-      className: 'text-right',
-      render: item => (
-        <div className="text-right">
-          <span className="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 block">
-            {formatMoney(item.netProfit)}
+    ...(showProfitMetrics ? [
+      {
+        header: 'Costo (COGS)',
+        className: 'text-right font-mono',
+        render: (item: SellerPerformanceAuditResponse & { id: string }) => (
+          <span className="text-xs font-mono text-base-content/60 block text-right">
+            {formatMoney(item.costOfGoodsSold)}
           </span>
-        </div>
-      )
-    },
-    {
-      header: 'Margen %',
-      className: 'text-center',
-      render: item => (
-        <div className="text-center">
-          {renderProfitMarginBadge(item.profitMargin)}
-        </div>
-      )
-    },
+        )
+      },
+      {
+        header: 'Ganancia Neta',
+        className: 'text-right',
+        render: (item: SellerPerformanceAuditResponse & { id: string }) => (
+          <div className="text-right">
+            <span className="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 block">
+              {formatMoney(item.netProfit)}
+            </span>
+          </div>
+        )
+      },
+      {
+        header: 'Margen %',
+        className: 'text-center',
+        render: (item: SellerPerformanceAuditResponse & { id: string }) => (
+          <div className="text-center">
+            {renderProfitMarginBadge(item.profitMargin ?? 0)}
+          </div>
+        )
+      }
+    ] : []),
     {
       header: 'Ventas / Ops',
       className: 'text-center',
@@ -383,6 +389,7 @@ export const SalesPerformanceTable: React.FC<Props> = ({
                 </div>
 
                 {/* Ganancia Neta y Margen */}
+                {showProfitMetrics && item.netProfit !== null && (
                 <div className="p-2.5 rounded-xl bg-base-200/50 border border-base-200">
                   <span className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase font-bold block">
                     Ganancia Real
@@ -390,8 +397,9 @@ export const SalesPerformanceTable: React.FC<Props> = ({
                   <span className="text-xs sm:text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 block truncate">
                     {formatMoney(item.netProfit)}
                   </span>
-                  <div className="mt-0.5">{renderProfitMarginBadge(item.profitMargin)}</div>
+                  <div className="mt-0.5">{renderProfitMarginBadge(item.profitMargin ?? 0)}</div>
                 </div>
+                )}
 
                 {/* Descuentos Otorgados */}
                 <div className="p-2.5 rounded-xl bg-base-200/50 border border-base-200">

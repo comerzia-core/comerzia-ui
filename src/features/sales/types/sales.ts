@@ -15,7 +15,8 @@ export interface SalesProductResponse {
   sku: string;
   name: string;
   nameVariant: string;
-  availableStock: number;
+  availableStock: number | null;
+  stockTracked?: boolean;
   activePrices: ActivePriceResponse[];
   imageUrl?: string | null;
 }
@@ -35,7 +36,8 @@ export interface SalesCatalogItem {
   variantName: string;
   sku: string;
   barCode?: string;
-  stock: number;
+  stock: number | null;
+  stockTracked?: boolean;
   priceTypeId: string;
   priceTypeName: string;
   salePrice: number;

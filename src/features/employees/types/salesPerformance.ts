@@ -17,9 +17,9 @@ export interface SellerPerformanceAuditResponse {
   netSales: number;
 
   // Rentabilidad
-  costOfGoodsSold: number;
-  netProfit: number;
-  profitMargin: number; // Porcentaje (ej: 36.84)
+  costOfGoodsSold: number | null;
+  netProfit: number | null;
+  profitMargin: number | null; // Porcentaje (ej: 36.84)
 
   // Desempeño Operativo
   totalTransactions: number;
@@ -40,9 +40,9 @@ export interface TeamPerformanceSummaryResponse {
   totalTeamDiscounts: number;
   overallDiscountRate: number; // Porcentaje
   totalTeamNetSales: number;
-  totalTeamCostOfGoodsSold: number;
-  totalTeamNetProfit: number;
-  overallProfitMargin: number; // Porcentaje
+  totalTeamCostOfGoodsSold: number | null;
+  totalTeamNetProfit: number | null;
+  overallProfitMargin: number | null; // Porcentaje
   totalTeamTransactions: number;
   totalTeamUnitsSold: number;
   totalTeamReturnsCount: number;
@@ -63,9 +63,9 @@ export interface SellerProductDetailResponse {
   grossSales: number;
   discounts: number;
   netSales: number;
-  cost: number;
-  netProfit: number;
-  profitMargin: number; // Porcentaje
+  cost: number | null;
+  netProfit: number | null;
+  profitMargin: number | null; // Porcentaje
 }
 
 /**
@@ -77,9 +77,9 @@ export interface SellerBranchBreakdownResponse {
   branchCode: string;
   grossSales: number;
   netSales: number;
-  netProfit: number;
+  netProfit: number | null;
   transactionsCount: number;
-  profitMargin: number; // Porcentaje
+  profitMargin: number | null; // Porcentaje
 }
 
 /**

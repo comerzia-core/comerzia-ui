@@ -23,6 +23,7 @@ export interface SaasCompanySettingsResponse {
     defaultIdealStock?: number | null;
     saleCustomerRegistrationEnabled?: boolean;
     receiptPrintingEnabled?: boolean;
+    inventoryTrackingEnabled?: boolean;
 }
 
 export interface SaasSubscriptionResponse {

@@ -24,7 +24,8 @@ interface QuantityControlProps {
 
 const QuantityControl = ({ item, updateQuantity, toastWarning }: QuantityControlProps) => {
   const factor = item.equivalenceFactor || 1;
-  const maxPackages = Math.floor(item.stock / factor);
+  const isStockTracked = item.stockTracked !== false;
+  const maxPackages = isStockTracked ? Math.floor((item.stock ?? 0) / factor) : undefined;
   const [val, setVal] = useState<string>(item.quantity.toString());
 
   useEffect(() => {
@@ -37,7 +38,7 @@ const QuantityControl = ({ item, updateQuantity, toastWarning }: QuantityControl
     const qty = parseInt(raw, 10);
     if (!isNaN(qty) && qty > 0) {
       const res = updateQuantity(item.productVariantId, qty, item.priceTypeId);
-      if (!res.success && res.message && qty > maxPackages) {
+      if (!res.success && res.message && maxPackages !== undefined && qty > maxPackages) {
         toastWarning(res.message);
       }
     }
@@ -79,7 +80,7 @@ const QuantityControl = ({ item, updateQuantity, toastWarning }: QuantityControl
           type="number"
           min={1}
           step={1}
-          max={maxPackages > 0 ? maxPackages : 1}
+          max={maxPackages !== undefined ? (maxPackages > 0 ? maxPackages : 1) : undefined}
           className="input input-bordered input-xs w-12 sm:w-14 font-mono text-xs font-bold text-center px-2 rounded-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           value={val}
           onWheel={(e) => (e.target as HTMLInputElement).blur()}
@@ -141,6 +142,7 @@ export const NewSalePage = () => {
   } = useCartStore();
 
   const currency = userProfile?.companySettings?.currencyCode || 'USD';
+  const inventoryTrackingEnabled = userProfile?.companySettings?.inventoryTrackingEnabled ?? true;
 
   useEffect(() => {
     initView();
@@ -188,6 +190,7 @@ export const NewSalePage = () => {
               sku: productResponse.sku,
               barCode: '',
               stock: productResponse.availableStock,
+              stockTracked: productResponse.stockTracked ?? inventoryTrackingEnabled,
               priceTypeId: activePrice.priceTypeId,
               priceTypeName: activePrice.priceTypeName,
               salePrice: activePrice.salePrice,
@@ -281,6 +284,7 @@ export const NewSalePage = () => {
       sku: product.sku,
       barCode: '',
       stock: product.availableStock,
+      stockTracked: product.stockTracked ?? inventoryTrackingEnabled,
       priceTypeId: defaultPrice.priceTypeId,
       priceTypeName: defaultPrice.priceTypeName,
       salePrice: defaultPrice.salePrice,
@@ -554,7 +558,7 @@ export const NewSalePage = () => {
                             }}
                           >
                             {item.activePrices.map(p => {
-                              const isDisabled = (p.equivalenceFactor || 1) > item.stock;
+                              const isDisabled = item.stockTracked !== false && (p.equivalenceFactor || 1) > (item.stock ?? 0);
                               return (
                                 <option
                                   key={p.priceTypeId}
@@ -687,7 +691,7 @@ export const NewSalePage = () => {
                               }}
                             >
                               {item.activePrices.map(p => {
-                                const isDisabled = (p.equivalenceFactor || 1) > item.stock;
+                                const isDisabled = item.stockTracked !== false && (p.equivalenceFactor || 1) > (item.stock ?? 0);
                                 return (
                                   <option
                                     key={p.priceTypeId}

@@ -42,6 +42,7 @@ export const DashboardLayout = ({ workspace = "tenant" }: { workspace?: "saas" |
 
   const isPerpetual = userProfile?.companySettings?.planTypeCode === 705 
     || userProfile?.planTypeCode === 705;
+  const inventoryTrackingEnabled = userProfile?.companySettings?.inventoryTrackingEnabled ?? true;
 
   const hideCatalog = (items: typeof menuTree): typeof menuTree => items
     .filter(item => item.route !== '/organization/public-catalog' || catalogAccess.allowed)
@@ -52,7 +53,7 @@ export const DashboardLayout = ({ workspace = "tenant" }: { workspace?: "saas" |
       : !item.route.startsWith("/saas")
   );
 
-  const displayedMenu = filterMenuTree(baseMenu, isPerpetual);
+  const displayedMenu = filterMenuTree(baseMenu, isPerpetual, inventoryTrackingEnabled);
 
   // --- RENDERIZADO DEL DASHBOARD PROTEGIDO ---
   return (

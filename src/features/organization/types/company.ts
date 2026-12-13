@@ -32,6 +32,7 @@ export interface TenantCompanyProfileResponse {
   defaultIdealStock?: number | null;
   saleCustomerRegistrationEnabled?: boolean;
   receiptPrintingEnabled?: boolean;
+  inventoryTrackingEnabled?: boolean;
 
   // Subscription
   currentSubscription: TenantSubscriptionResponse;
@@ -52,4 +53,5 @@ export interface UpdateCompanySettingsRequest {
   defaultIdealStock?: number | null;
   saleCustomerRegistrationEnabled?: boolean;
   receiptPrintingEnabled?: boolean;
+  inventoryTrackingEnabled?: boolean;
 }

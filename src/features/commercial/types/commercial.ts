@@ -553,13 +553,18 @@ export interface DemandChartsResponse {
   distributionType?: string;
   trendChart: DemandTrendItem[];
   bcgMatrix: DemandBcgItem[];
+  inventoryTrackingEnabled?: boolean;
 }
 
 export interface DemandMetricsResponse {
   globalVelocity: number;
-  averageDaysRemaining: number;
-  deadStockCapital: number;
-  turnoverRate: number;
+  averageDaysRemaining: number | null;
+  deadStockCapital: number | null;
+  turnoverRate: number | null;
+  inventoryTrackingEnabled?: boolean;
+  totalUnitsSold?: number;
+  totalSalesRevenue?: number;
+  activeSellingProducts?: number;
 }
 
 export type DemandRotationStatus = 'HIGH' | 'MEDIUM' | 'LOW' | 'DEAD';
@@ -575,12 +580,14 @@ export interface DemandReportResponse {
   categoryName?: string;
   segmentName?: string;
   brandName?: string;
-  currentStock: number;
+  currentStock: number | null;
+  unitsSold?: number;
+  totalSales?: number;
   dailyVelocity: number;
   daysRemaining: number | null;
   rotationStatus: DemandRotationStatus | string;
-  suggestedAction: DemandSuggestedAction | string;
-  marginPercentage?: number;
+  suggestedAction: DemandSuggestedAction | string | null;
+  marginPercentage?: number | null;
 }
 
 export interface PageDemandReportResponse {

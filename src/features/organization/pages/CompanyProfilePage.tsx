@@ -1,10 +1,12 @@
 import { CompanyRegionFields } from '../../generic/components/CompanyRegionFields';
 import { useCountries } from '../../generic/hooks/useCountries';
+import { useState } from 'react';
 import { Building2, CreditCard, Settings } from 'lucide-react';
 import { formatDateForUser } from '../../../utils/date';
 import { getCardImageUrl } from '../../../utils/image';
 import { ComerziaSwitch } from '../../../components/ui/ComerziaSwitch';
 import { ComerziaInput } from '../../../components/ui/ComerziaInput';
+import { ComerziaModal } from '../../../components/ui/ComerziaModal';
 import { ComerziaSingleImageUploader } from '../../../components/ui/ComerziaSingleImageUploader';
 import { BtnSave } from '../../../components/ui/CrudButtons';
 import { ComerziaButton } from '../../../components/ui/ComerziaButton';
@@ -18,6 +20,8 @@ export const CompanyProfilePage = () => {
   const { profileData, isLoading, isSaving, companyLogo, setCompanyLogo, ticketLogo, setTicketLogo,
     companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, handleSaveSettings,
     tab, setTab, canManageSettings } = useCompanyProfileSettings();
+  const [pendingInventoryToggle, setPendingInventoryToggle] = useState<boolean | null>(null);
+  const inventoryTrackingEnabled = formData.inventoryTrackingEnabled ?? true;
 
   if (isLoading || !profileData) {
     return (
@@ -225,6 +229,7 @@ export const CompanyProfilePage = () => {
 
                 </>}
                 {tab === 'business' && <>
+                {inventoryTrackingEnabled && <>
                 <div className="divider md:col-span-2 my-2 text-xs font-bold text-base-content/40 uppercase tracking-widest text-center whitespace-normal break-words sm:whitespace-nowrap px-1">
                   Inventario y Reabastecimiento por Defecto
                 </div>
@@ -254,12 +259,31 @@ export const CompanyProfilePage = () => {
                   error={errors.defaultIdealStock}
                   shakeKey={shakeKey}
                 />
+                </>}
 
                 <div className="divider md:col-span-2 my-2 text-xs font-bold text-base-content/40 uppercase tracking-widest text-center whitespace-normal break-words sm:whitespace-nowrap px-1">
-                  Módulos de Punto de Venta y Facturación
+                  Módulos de Punto de Venta, Inventario y Facturación
                 </div>
 
                 <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-3.5 bg-base-200/50 rounded-xl border border-base-200 flex items-center justify-between sm:col-span-2">
+                    <div className="pr-3">
+                      <span className="text-xs text-base-content font-bold block">
+                        Control de Inventario y Stock
+                      </span>
+                      <span className="text-[11px] text-base-content/60 block mt-0.5">
+                        {inventoryTrackingEnabled
+                          ? 'Activo: requiere entradas de stock con costo para vender y habilita reportes de inventario y ganancia neta.'
+                          : 'Desactivado (Modo Sin Stock): permite vender con solo crear producto, variantes y precios. Se ocultan los módulos de inventario y métricas de costo/ganancia.'}
+                      </span>
+                    </div>
+                    <ComerziaSwitch
+                      disabled={!canManageSettings || isSaving}
+                      checked={inventoryTrackingEnabled}
+                      onChange={() => setPendingInventoryToggle(!inventoryTrackingEnabled)}
+                    />
+                  </div>
+
                   <div className="p-3.5 bg-base-200/50 rounded-xl border border-base-200 flex items-center justify-between">
                     <div className="pr-3">
                       <span className="text-xs text-base-content font-bold block">
@@ -306,6 +330,46 @@ export const CompanyProfilePage = () => {
 
         </>}
       </div>
+
+      <ComerziaModal
+        isOpen={pendingInventoryToggle !== null}
+        onClose={() => setPendingInventoryToggle(null)}
+        title={pendingInventoryToggle ? 'Activar control de inventario y stock' : 'Desactivar control de inventario (Modo Sin Stock)'}
+        size="sm"
+        actions={
+          <div className="flex justify-end gap-2 w-full">
+            <ComerziaButton variant="ghost" label="Cancelar" onClick={() => setPendingInventoryToggle(null)} />
+            <ComerziaButton
+              variant="primary"
+              label="Confirmar cambio"
+              onClick={() => {
+                if (pendingInventoryToggle !== null) {
+                  setFormData(prev => ({ ...prev, inventoryTrackingEnabled: pendingInventoryToggle }));
+                }
+                setPendingInventoryToggle(null);
+              }}
+            />
+          </div>
+        }
+      >
+        <div className="space-y-3 text-sm text-base-content/80">
+          {pendingInventoryToggle ? (
+            <>
+              <p>Al activar el control de inventario, las nuevas ventas volverán a descontar stock por lotes FIFO y requerirán entradas de stock activas.</p>
+              <p className="text-xs text-warning font-medium">
+                Recomendación: verifica o realiza un conteo físico de tu inventario existente antes de vender. Recuerda que no debe haber pedidos pendientes al guardar.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>Al pasar a <strong>Modo Sin Stock</strong>, podrás vender cualquier producto/variante con precio activo sin registrar entradas ni costos de inventario.</p>
+              <p className="text-xs text-base-content/60">
+                Tu historial de lotes y ventas anteriores se conserva intacto. Los módulos de inventario físico y las métricas de costo/ganancia se ocultarán mientras este modo esté activo. Recuerda guardar los cambios y asegurarte de no tener pedidos pendientes.
+              </p>
+            </>
+          )}
+        </div>
+      </ComerziaModal>
     </div>
   );
 };

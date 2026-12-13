@@ -39,6 +39,7 @@ export interface CompanySettings {
     companyQrUrl?: string | null;
     saleCustomerRegistrationEnabled?: boolean;
     receiptPrintingEnabled?: boolean;
+    inventoryTrackingEnabled?: boolean;
     planTypeCode?: number;
     planTypeName?: string;
 }
