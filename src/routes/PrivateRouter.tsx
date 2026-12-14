@@ -169,8 +169,10 @@ export default function PrivateRouter() {
 
             {/* --- MÓDULO FINANCE --- */}
             <Route path="/finance/cashflow" element={<UnderConstruction />} />
-            <Route path="/finance/profit" element={<UnderConstruction />} />
-            <Route path="/finance/analysis" element={<UnderConstruction />} />
+            <Route element={<InventoryTrackingGuard />}>
+              <Route path="/finance/profit" element={<UnderConstruction />} />
+              <Route path="/finance/analysis" element={<UnderConstruction />} />
+            </Route>
             <Route path="/finance/expenses" element={<UnderConstruction />} />
 
             {/* --- MÓDULO RRHH --- */}
@@ -179,8 +181,8 @@ export default function PrivateRouter() {
             <Route path="/hrm/sales-performance" element={<SalesPerformancePage />} />
             
             <Route path="/commercial/catalog" element={<CatalogPage />} />
+            <Route path="/commercial/stock-query" element={<StockQueryPage />} />
             <Route element={<InventoryTrackingGuard />}>
-              <Route path="/commercial/stock-query" element={<StockQueryPage />} />
               <Route path="/commercial/stock-movements" element={<StockMovementsPage />} />
               <Route path="/commercial/inventories" element={<InventoriesPage />} />
               <Route path="/commercial/reports" element={<StockReportsPage />} />

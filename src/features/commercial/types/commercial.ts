@@ -140,8 +140,9 @@ export interface ScannerVariantDetailResponse {
   barCode: string;
   imageUrl?: string;
   activePrices: ScannerPriceResponse[];
-  totalAvailableStock: number;
+  totalAvailableStock: number | null;
   stockByBranch: ScannerStockBranchResponse[];
+  stockTracked?: boolean;
 }
 
 export interface ScannerSiblingVariantResponse {

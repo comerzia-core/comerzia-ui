@@ -14,7 +14,6 @@ export const isEffectiveInventoryTrackingEnabled = (
 };
 
 export const INVENTORY_ONLY_ROUTES = new Set([
-    '/commercial/stock-query',
     '/commercial/stock-movements',
     '/commercial/inventories',
     '/commercial/reports',

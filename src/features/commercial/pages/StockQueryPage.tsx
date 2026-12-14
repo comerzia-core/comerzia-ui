@@ -7,6 +7,7 @@ import { commercialService } from '../services/commercialService';
 import type { ScannerProductResponse } from '../types/commercial';
 import { useToast } from '../../../context/ToastContext';
 import { useAuthStore } from '../../../stores/useAuthStore';
+import { isEffectiveInventoryTrackingEnabled } from '../../../utils/menuFilter';
 import { ComerziaBadge } from '../../../components/ui/ComerziaBadge';
 import { CommercialProductSearchBar } from '../components/CommercialProductSearchBar';
 import { ImageOff, Store, Tag, Layers, ZoomIn, PackageSearch } from 'lucide-react';
@@ -21,6 +22,7 @@ export const StockQueryPage = () => {
   const { error: toastError } = useToast();
   const { userProfile } = useAuthStore();
   const currencyCode = userProfile?.companySettings?.currencyCode || 'USD';
+  const inventoryTrackingEnabled = isEffectiveInventoryTrackingEnabled(userProfile?.companySettings);
 
   useRealtimeRefresh(['STOCK', 'PRODUCT', 'CATEGORY'], async () => {
     if (productData?.scannedVariant.barCode) {
@@ -53,6 +55,7 @@ export const StockQueryPage = () => {
   };
 
   const scannedVariant = productData?.scannedVariant;
+  const showStockCard = inventoryTrackingEnabled && scannedVariant?.stockTracked !== false;
 
   return (
     <div className="space-y-6 w-full animate-fade-in">
@@ -62,10 +65,12 @@ export const StockQueryPage = () => {
           <PackageSearch className="w-6 h-6 sm:w-7 sm:h-7 text-primary shrink-0 mt-0.5" />
           <div>
             <h1 className="text-lg sm:text-2xl font-bold text-base-content tracking-tight">
-              Consulta de Stock
+              {inventoryTrackingEnabled ? 'Consulta de Stock' : 'Consulta de Producto'}
             </h1>
             <p className="text-xs sm:text-sm text-base-content/70 mt-0.5 leading-relaxed">
-              Busca productos por nombre, código de barras o escanea con la cámara para verificar disponibilidad.
+              {inventoryTrackingEnabled
+                ? 'Busca productos por nombre, código de barras o escanea con la cámara para verificar disponibilidad.'
+                : 'Busca productos por nombre, código de barras o escanea con la cámara para consultar detalles y precios.'}
             </p>
           </div>
         </div>
@@ -133,8 +138,9 @@ export const StockQueryPage = () => {
           </div>
 
           {/* Grid de Disponibilidad en Tiendas y Listas de Precios */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {/* Stock por Sucursal */}
+          <div className={`grid grid-cols-1 ${showStockCard ? 'md:grid-cols-2' : ''} gap-4 sm:gap-6`}>
+            {/* Stock por Sucursal (solo en modo Con Stock) */}
+            {showStockCard && (
             <div className="card bg-base-100 p-4 sm:p-6 rounded-2xl shadow-xs border border-base-200 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between pb-3 mb-3 sm:mb-4 border-b border-base-200/70 gap-2">
@@ -143,7 +149,7 @@ export const StockQueryPage = () => {
                     <span className="truncate">Disponibilidad en Tiendas</span>
                   </h3>
                   <span className="badge badge-primary font-bold text-xs sm:text-sm px-2.5 py-1 whitespace-nowrap shrink-0">
-                    Total: {scannedVariant.totalAvailableStock} uds
+                    Total: {scannedVariant.totalAvailableStock ?? 0} uds
                   </span>
                 </div>
 
@@ -185,6 +191,7 @@ export const StockQueryPage = () => {
                 </div>
               </div>
             </div>
+            )}
 
             {/* Lista de Precios */}
             <div className="card bg-base-100 p-4 sm:p-6 rounded-2xl shadow-xs border border-base-200">

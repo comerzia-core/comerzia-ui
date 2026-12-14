@@ -59,8 +59,9 @@ test('Modo Con Stock mantiene todas las rutas comerciales y financieras', () => 
   assert.equal(filtered[1].children.length, 3);
 });
 
-test('Modo Sin Stock oculta las 7 rutas exclusivas de inventario, mantiene Pronóstico de Demanda y elimina grupos vacíos', () => {
-  assert.equal(INVENTORY_ONLY_ROUTES.size, 7);
+test('Modo Sin Stock oculta las 6 rutas exclusivas de inventario, mantiene Consulta de Producto y Pronóstico de Demanda, y elimina grupos vacíos', () => {
+  assert.equal(INVENTORY_ONLY_ROUTES.size, 6);
+  assert.equal(INVENTORY_ONLY_ROUTES.has('/commercial/stock-query'), false);
   assert.equal(INVENTORY_ONLY_ROUTES.has('/commercial/forecast'), false);
 
   const filtered = filterMenuTree(sampleMenu, false, false);
@@ -71,6 +72,7 @@ test('Modo Sin Stock oculta las 7 rutas exclusivas de inventario, mantiene Pron�
   assert.deepEqual(commercialRoutes, [
     '/commercial/products',
     '/commercial/prices',
+    '/commercial/stock-query',
     '/commercial/forecast',
   ]);
 
