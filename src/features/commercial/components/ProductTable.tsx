@@ -81,10 +81,10 @@ export const ProductTable = ({
 
   const [selectedProductName, setSelectedProductName] = useState<string>('');
 
-  const { hasPermission, hasRole } = useAuthStore();
+  const { hasPermission } = useAuthStore();
   const canManage = hasPermission('COM_CATALOG_MANAGE');
   const canReadInactive = hasPermission('COM_PRODUCTS_READ_ALL');
-  const canPrint = hasRole('OWNER') && hasPermission(PERMISSIONS.HARDWARE.PRINT_EXECUTE);
+  const canPrint = hasPermission(PERMISSIONS.HARDWARE.PRINT_EXECUTE);
   const { error: toastError, success: toastSuccess } = useToast();
 
   const [productToDelete, setProductToDelete] = useState<ProductResponse | null>(null);
