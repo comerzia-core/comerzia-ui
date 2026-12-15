@@ -6,13 +6,13 @@ import { StoreImage } from './StoreImage';
 import { catalogService, catalogError } from '../services/catalogService';
 import type { CartLine, Checkout } from '../types';
 
-export function CartDialog({ slug, preview, currency, lines, quantity, onClose }: { slug: string; preview: boolean; currency: string; lines: CartLine[];
+export function CartDialog({ slug, preview, currency, locale, lines, quantity, onClose }: { slug: string; preview: boolean; currency: string; locale?: string; lines: CartLine[];
   quantity: (variant: string, type: string, value: number) => void; onClose: () => void }) {
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const money = (value: number) => new Intl.NumberFormat('es-BO', { style: 'currency', currency }).format(value);
+  const money = (value: number) => new Intl.NumberFormat(locale || 'es-BO', { style: 'currency', currency }).format(value);
   const estimated = lines.reduce((total, item) => total + Math.round(item.unitPrice * 100) * item.quantity, 0) / 100;
   const review = async () => {
     if (preview) { setError('La previsualización no envía pedidos.'); return; }

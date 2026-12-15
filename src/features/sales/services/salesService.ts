@@ -3,6 +3,7 @@ import type {
   SalesCatalogSuggestionResponse,
   SalesProductResponse,
   CreateSaleRequest,
+  DirectCheckoutRequest,
   SaleResponse,
   SaleDetailResponse,
   PageSaleResponse,
@@ -65,6 +66,11 @@ export const salesService = {
       branchId: data.branchId !== undefined ? data.branchId : (branchId || null)
     };
     const response = await api.post<SaleResponse>('/tenant/sales', payload);
+    return response.data;
+  },
+
+  directCheckout: async (data: DirectCheckoutRequest): Promise<SaleResponse> => {
+    const response = await api.post<SaleResponse>('/tenant/sales/direct-checkout', data);
     return response.data;
   },
 

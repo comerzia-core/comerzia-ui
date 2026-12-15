@@ -8,9 +8,12 @@ export const fromCents = (amount: number): number => amount / 100;
 export const getLineSubtotal = (item: SalesCatalogItem, quantity: number): number =>
   fromCents(toCents(item.salePrice) * quantity * (item.equivalenceFactor || 1));
 
+export const hasValidDiscountLimit = (item: Pick<SalesCatalogItem, 'salePrice' | 'discountPrice'>): boolean =>
+  item.discountPrice != null && item.discountPrice > 0 && toCents(item.discountPrice) < toCents(item.salePrice);
+
 export const getMaximumLineDiscount = (item: SalesCatalogItem, quantity: number): number => {
-  const unitLimit = item.discountPrice != null
-    ? Math.max(0, toCents(item.salePrice) - toCents(item.discountPrice)) : 0;
+  const unitLimit = hasValidDiscountLimit(item)
+    ? Math.max(0, toCents(item.salePrice) - toCents(item.discountPrice!)) : 0;
   return fromCents(unitLimit * quantity * (item.equivalenceFactor || 1));
 };
 

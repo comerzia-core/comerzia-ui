@@ -10,6 +10,7 @@ import { ComerziaButton } from '../../../components/ui/ComerziaButton';
 import { commercialService } from '../services/commercialService';
 import type { ProductVariantResponse } from '../types/commercial';
 import { useAuthStore } from '../../../stores/useAuthStore';
+import { isEffectiveInventoryTrackingEnabled } from '../../../utils/menuFilter';
 import { EditVariantModal } from './EditVariantModal';
 import { VariantPricesModal } from './VariantPricesModal';
 import { ConfirmationModal } from '../../../components/ui/ConfirmationModal';
@@ -48,11 +49,12 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
   const loadRequest = useRef(0);
   const totalPages = Math.max(1, Math.ceil(totalElements / size));
 
-  const { hasPermission } = useAuthStore();
+  const { hasPermission, userProfile } = useAuthStore();
   const canManage = hasPermission('COM_CATALOG_MANAGE');
   const canReadPrices = hasPermission('COM_PRICES_READ');
   const canManagePrices = hasPermission('COM_PRICES_MANAGE');
   const canManageStock = hasPermission('COM_STOCK_MANAGE');
+  const inventoryTrackingEnabled = isEffectiveInventoryTrackingEnabled(userProfile?.companySettings);
   const { error: toastError, success: toastSuccess } = useToast();
 
   const [variantToDelete, setVariantToDelete] = useState<ProductVariantResponse | null>(null);
@@ -324,7 +326,7 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
         )}
         <ContextMenuItem 
           icon={Search}
-          label="Consultar Stock"
+          label={inventoryTrackingEnabled ? "Consultar Stock" : "Consultar Producto"}
           isExternalLink={!contextMenu.isCentered}
           onClick={() => {
             if (contextMenu.row?.barCode) {
@@ -332,7 +334,7 @@ export const ProductVariantsModal = ({ isOpen, onClose, productId, productName }
             }
           }} 
         />
-        {canManageStock && (
+        {canManageStock && inventoryTrackingEnabled && (
           <ContextMenuItem 
             icon={ArrowRightLeft}
             label="Movimientos de Stock"

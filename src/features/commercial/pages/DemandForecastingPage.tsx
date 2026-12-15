@@ -26,6 +26,11 @@ import { useToast } from '../../../context/ToastContext';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import {
+  buildDemandPeriodParams,
+  getCurrentYearMonth,
+  type DemandPeriodMode
+} from '../../../utils/demandPeriod';
+import {
   BrainCircuit,
   Store,
   Calendar,
@@ -60,7 +65,10 @@ export interface DemandReportRowItem extends DemandReportResponse {
 const HISTORY_PERIOD_OPTIONS = [
   { value: '30', label: 'Últimos 30 días' },
   { value: '90', label: 'Últimos 90 días' },
-  { value: '180', label: 'Últimos 180 días' }
+  { value: '180', label: 'Últimos 180 días' },
+  { value: '365', label: 'Último año' },
+  { value: 'MONTH', label: 'Mes específico' },
+  { value: 'CUSTOM', label: 'Rango personalizado' }
 ];
 
 // Opciones de filtro por estado de rotación
@@ -113,7 +121,7 @@ const getCoverageBadgeInfo = (days: number | null | undefined) => {
 };
 
 // Helper para traducir y estilizar la rotación comercial
-const getRotationBadgeInfo = (status?: string | DemandRotationStatus) => {
+const getRotationBadgeInfo = (status?: string | DemandRotationStatus, inventoryTrackingEnabled = true) => {
   switch (status) {
     case 'HIGH':
       return { label: 'Alta Rotación', variant: 'success' as const };
@@ -122,14 +130,14 @@ const getRotationBadgeInfo = (status?: string | DemandRotationStatus) => {
     case 'LOW':
       return { label: 'Baja Rotación', variant: 'warning' as const };
     case 'DEAD':
-      return { label: 'Stock Muerto', variant: 'error' as const };
+      return { label: inventoryTrackingEnabled ? 'Stock Muerto' : 'Sin Ventas', variant: 'error' as const };
     default:
       return { label: status || 'General', variant: 'neutral' as const };
   }
 };
 
 // Helper para traducir la acción sugerida calculada por el backend
-const getSuggestedActionInfo = (action?: string | DemandSuggestedAction) => {
+const getSuggestedActionInfo = (action?: string | DemandSuggestedAction | null) => {
   switch (action) {
     case 'REORDER':
       return {
@@ -178,6 +186,9 @@ export const DemandForecastingPage = () => {
   const { error: toastError } = useToast();
   const { userProfile } = useAuthStore();
   const currencyCode = userProfile?.companySettings?.currencyCode || 'USD';
+  const companyInventoryTrackingEnabled =
+    (userProfile?.companySettings?.inventoryTrackingAllowedByPlan ?? true)
+    && (userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
 
   // Formateo de moneda
   const formatMoney = (amount: number | string | undefined | null): string => {
@@ -188,9 +199,20 @@ export const DemandForecastingPage = () => {
   // Sucursales y Período
   const [branches, setBranches] = useState<TenantActiveBranchResponse[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
-  const [daysHistory, setDaysHistory] = useState<number>(90);
+  const [periodMode, setPeriodMode] = useState<DemandPeriodMode>('90');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentYearMonth());
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
   const [isLoadingBranches, setIsLoadingBranches] = useState<boolean>(true);
   const [isBranchesInitialized, setIsBranchesInitialized] = useState<boolean>(false);
+
+  const periodQuery = buildDemandPeriodParams(periodMode, selectedMonth, customStartDate, customEndDate);
+  const periodDescription = periodQuery.startDate && periodQuery.endDate
+    ? `del ${periodQuery.startDate} al ${periodQuery.endDate}`
+    : `de los últimos ${periodQuery.daysHistory ?? 90} días`;
+  const periodBadgeLabel = periodQuery.startDate && periodQuery.endDate
+    ? `${periodQuery.startDate} a ${periodQuery.endDate}`
+    : `${periodQuery.daysHistory ?? 90} días`;
 
   // Categorías, Segmentos (Rubros) y Marcas
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
@@ -298,11 +320,14 @@ export const DemandForecastingPage = () => {
 
   // 5. Cargar KPIs de demanda
   const loadMetrics = async (background = false) => {
+    if (!periodQuery.ready) return;
     if (!background) setIsLoadingMetrics(true);
     try {
       const res = await commercialService.getDemandMetrics({
         branchId: selectedBranchId || undefined,
-        daysHistory,
+        daysHistory: periodQuery.daysHistory,
+        startDate: periodQuery.startDate,
+        endDate: periodQuery.endDate,
         categoryId: selectedCategoryId || undefined,
         segmentId: selectedSegmentId || undefined,
         brandId: selectedBrandId || undefined
@@ -319,11 +344,14 @@ export const DemandForecastingPage = () => {
 
   // 6. Cargar Gráficas (Tendencia y Matriz BCG)
   const loadCharts = async (background = false) => {
+    if (!periodQuery.ready) return;
     if (!background) setIsLoadingCharts(true);
     try {
       const res = await commercialService.getDemandCharts({
         branchId: selectedBranchId || undefined,
-        daysHistory,
+        daysHistory: periodQuery.daysHistory,
+        startDate: periodQuery.startDate,
+        endDate: periodQuery.endDate,
         categoryId: selectedCategoryId || undefined,
         segmentId: selectedSegmentId || undefined,
         brandId: selectedBrandId || undefined
@@ -340,6 +368,7 @@ export const DemandForecastingPage = () => {
 
   // 7. Cargar Reporte Paginado
   const loadReport = async (targetPage = page, targetSize = size, background = false) => {
+    if (!periodQuery.ready) return;
     if (!background) setIsLoadingReport(true);
     try {
       const res = await commercialService.getDemandReport({
@@ -347,7 +376,9 @@ export const DemandForecastingPage = () => {
         categoryId: selectedCategoryId || undefined,
         segmentId: selectedSegmentId || undefined,
         brandId: selectedBrandId || undefined,
-        daysHistory,
+        daysHistory: periodQuery.daysHistory,
+        startDate: periodQuery.startDate,
+        endDate: periodQuery.endDate,
         page: targetPage,
         size: targetSize
       });
@@ -391,7 +422,10 @@ export const DemandForecastingPage = () => {
   }, [
     isBranchesInitialized,
     selectedBranchId,
-    daysHistory,
+    periodMode,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
     selectedCategoryId,
     selectedSegmentId,
     selectedBrandId,
@@ -401,14 +435,17 @@ export const DemandForecastingPage = () => {
 
   // Consultar métricas y gráficas al cambiar contexto principal
   useEffect(() => {
-    if (!isBranchesInitialized) return;
+    if (!isBranchesInitialized || !periodQuery.ready) return;
     loadMetrics();
     loadCharts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isBranchesInitialized,
     selectedBranchId,
-    daysHistory,
+    periodMode,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
     selectedCategoryId,
     selectedSegmentId,
     selectedBrandId
@@ -416,13 +453,16 @@ export const DemandForecastingPage = () => {
 
   // Consultar reporte al cambiar cualquier filtro o paginación
   useEffect(() => {
-    if (!isBranchesInitialized) return;
+    if (!isBranchesInitialized || !periodQuery.ready) return;
     loadReport(page, size);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isBranchesInitialized,
     selectedBranchId,
-    daysHistory,
+    periodMode,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
     selectedCategoryId,
     selectedSegmentId,
     selectedBrandId,
@@ -431,6 +471,14 @@ export const DemandForecastingPage = () => {
     page,
     size
   ]);
+
+  const inventoryTrackingEnabled = metrics?.inventoryTrackingEnabled ?? companyInventoryTrackingEnabled;
+
+  const rotationFilterOptions = ROTATION_FILTER_OPTIONS.map(opt =>
+    opt.value === 'DEAD' && !inventoryTrackingEnabled
+      ? { value: 'DEAD', label: 'Sin Ventas' }
+      : opt
+  );
 
   // Columnas de la tabla Desktop
   const columns: Column<DemandReportRowItem>[] = [
@@ -461,15 +509,36 @@ export const DemandForecastingPage = () => {
         </div>
       )
     },
-    {
-      header: 'Stock Actual',
-      className: 'text-center w-28',
-      render: row => (
-        <span className="font-mono text-xs font-bold text-base-content">
-          {row.currentStock} uds
-        </span>
-      )
-    },
+    ...(inventoryTrackingEnabled ? [
+      {
+        header: 'Stock Actual',
+        className: 'text-center w-28',
+        render: (row: DemandReportRowItem) => (
+          <span className="font-mono text-xs font-bold text-base-content">
+            {row.currentStock ?? 0} uds
+          </span>
+        )
+      }
+    ] : [
+      {
+        header: 'Unidades Vendidas',
+        className: 'text-center w-36',
+        render: (row: DemandReportRowItem) => (
+          <span className="font-mono text-xs font-bold text-base-content">
+            {row.unitsSold ?? 0} uds
+          </span>
+        )
+      },
+      {
+        header: 'Total Vendido',
+        className: 'text-right w-36',
+        render: (row: DemandReportRowItem) => (
+          <span className="font-mono text-xs font-bold text-primary">
+            {formatMoney(row.totalSales)}
+          </span>
+        )
+      }
+    ]),
     {
       header: 'Velocidad Diaria',
       className: 'text-center w-32',
@@ -482,43 +551,47 @@ export const DemandForecastingPage = () => {
         </div>
       )
     },
-    {
-      header: 'Cobertura (Días)',
-      className: 'text-center w-36',
-      render: row => {
-        const info = getCoverageBadgeInfo(row.daysRemaining);
-        return (
-          <div className="flex flex-col items-center gap-0.5">
-            <ComerziaBadge label={info.label} variant={info.variant} />
-            <span className="text-[10px] text-base-content/50 truncate max-w-[130px]">
-              {info.description}
-            </span>
-          </div>
-        );
+    ...(inventoryTrackingEnabled ? [
+      {
+        header: 'Cobertura (Días)',
+        className: 'text-center w-36',
+        render: (row: DemandReportRowItem) => {
+          const info = getCoverageBadgeInfo(row.daysRemaining);
+          return (
+            <div className="flex flex-col items-center gap-0.5">
+              <ComerziaBadge label={info.label} variant={info.variant} />
+              <span className="text-[10px] text-base-content/50 truncate max-w-[130px]">
+                {info.description}
+              </span>
+            </div>
+          );
+        }
       }
-    },
+    ] : []),
     {
       header: 'Rotación',
       className: 'text-center w-32',
       render: row => {
-        const info = getRotationBadgeInfo(row.rotationStatus);
+        const info = getRotationBadgeInfo(row.rotationStatus, inventoryTrackingEnabled);
         return <ComerziaBadge label={info.label} variant={info.variant} />;
       }
     },
-    {
-      header: 'Acción Sugerida',
-      className: 'text-center min-w-[200px] whitespace-nowrap',
-      render: row => {
-        const info = getSuggestedActionInfo(row.suggestedAction);
-        const IconComponent = info.icon;
-        return (
-          <span className={`badge badge-sm inline-flex items-center gap-1.5 px-3 py-1 whitespace-nowrap shrink-0 ${info.badgeClass}`}>
-            <IconComponent size={12} className="shrink-0" />
-            <span className="whitespace-nowrap font-bold">{info.label}</span>
-          </span>
-        );
+    ...(inventoryTrackingEnabled ? [
+      {
+        header: 'Acción Sugerida',
+        className: 'text-center min-w-[200px] whitespace-nowrap',
+        render: (row: DemandReportRowItem) => {
+          const info = getSuggestedActionInfo(row.suggestedAction);
+          const IconComponent = info.icon;
+          return (
+            <span className={`badge badge-sm inline-flex items-center gap-1.5 px-3 py-1 whitespace-nowrap shrink-0 ${info.badgeClass}`}>
+              <IconComponent size={12} className="shrink-0" />
+              <span className="whitespace-nowrap font-bold">{info.label}</span>
+            </span>
+          );
+        }
       }
-    }
+    ] : [])
   ];
 
   // Configuración de paginación para ComerziaTable
@@ -544,24 +617,66 @@ export const DemandForecastingPage = () => {
             Pronóstico de Demanda & BI
           </h1>
           <p className="text-sm text-base-content/60 mt-1 leading-relaxed">
-            Inteligencia predictiva para prevenir quiebres, detectar stock muerto y maximizar la rentabilidad del inventario.
+            {inventoryTrackingEnabled
+              ? 'Inteligencia predictiva para prevenir quiebres, detectar stock muerto y maximizar la rentabilidad del inventario.'
+              : 'Análisis de demanda, rotación y volumen de ventas por producto en modo sin control de stock.'}
           </p>
         </div>
 
         {/* Barra superior de controles: Sucursal y Período */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3">
           {/* Selector de Período Histórico */}
-          <div className="w-full sm:w-56">
+          <div className="w-full sm:w-52">
             <label className="text-xs font-bold text-base-content/70 block mb-1 flex items-center gap-1.5">
               <Calendar size={14} className="text-primary" />
               Período de Análisis:
             </label>
             <ComerziaSelect
-              value={String(daysHistory)}
-              onChange={e => setDaysHistory(Number(e.target.value))}
+              value={periodMode}
+              onChange={e => setPeriodMode(e.target.value as DemandPeriodMode)}
               options={HISTORY_PERIOD_OPTIONS}
             />
           </div>
+
+          {periodMode === 'MONTH' && (
+            <div className="w-full sm:w-44">
+              <label className="text-xs font-bold text-base-content/70 block mb-1">
+                Mes:
+              </label>
+              <ComerziaInput
+                type="month"
+                value={selectedMonth}
+                onChange={e => setSelectedMonth(e.target.value)}
+                error={periodQuery.error}
+              />
+            </div>
+          )}
+
+          {periodMode === 'CUSTOM' && (
+            <>
+              <div className="w-full sm:w-40">
+                <label className="text-xs font-bold text-base-content/70 block mb-1">
+                  Desde:
+                </label>
+                <ComerziaInput
+                  type="date"
+                  value={customStartDate}
+                  onChange={e => setCustomStartDate(e.target.value)}
+                />
+              </div>
+              <div className="w-full sm:w-40">
+                <label className="text-xs font-bold text-base-content/70 block mb-1">
+                  Hasta:
+                </label>
+                <ComerziaInput
+                  type="date"
+                  value={customEndDate}
+                  onChange={e => setCustomEndDate(e.target.value)}
+                  error={periodQuery.error}
+                />
+              </div>
+            </>
+          )}
 
           {/* Selector de Sucursal */}
           <div className="w-full sm:w-64">
@@ -587,98 +702,195 @@ export const DemandForecastingPage = () => {
         </div>
       </div>
 
-      {/* 2. TARJETAS KPI DE INTELIGENCIA DE DEMANDA (Totales predictivos) */}
+      {/* 2. TARJETAS KPI DE INTELIGENCIA DE DEMANDA */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        {/* KPI 1: Rotación General */}
-        <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-bold text-primary uppercase tracking-wider">
-                Rotación de Stock
-              </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <RotateCw size={16} />
+        {inventoryTrackingEnabled ? (
+          <>
+            {/* KPI 1: Rotación General */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-primary uppercase tracking-wider">
+                    Rotación de Stock
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <RotateCw size={16} />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-base-content tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : `${Number(metrics?.turnoverRate || 0).toFixed(1)}x`}
+                  </span>
+                  <span className="text-[11px] text-base-content/50 font-medium">/año</span>
+                </div>
               </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-base-content tracking-tight leading-tight block break-words">
-                {isLoadingMetrics ? '...' : `${Number(metrics?.turnoverRate || 0).toFixed(1)}x`}
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Frecuencia de renovación
               </span>
-              <span className="text-[11px] text-base-content/50 font-medium">/año</span>
             </div>
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
-            Frecuencia de renovación
-          </span>
-        </div>
 
-        {/* KPI 2: Velocidad de Venta Global */}
-        <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-bold text-sky-500 uppercase tracking-wider">
-                Velocidad Global
-              </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center shrink-0">
-                <Zap size={16} />
+            {/* KPI 2: Velocidad de Venta Global */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-sky-500 uppercase tracking-wider">
+                    Velocidad Global
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center shrink-0">
+                    <Zap size={16} />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-sky-500 tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : Number(metrics?.globalVelocity || 0).toFixed(1)}
+                  </span>
+                  <span className="text-[11px] text-base-content/50 font-medium">uds/día</span>
+                </div>
               </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-sky-500 tracking-tight leading-tight block break-words">
-                {isLoadingMetrics ? '...' : Number(metrics?.globalVelocity || 0).toFixed(1)}
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Salida diaria promedio
               </span>
-              <span className="text-[11px] text-base-content/50 font-medium">uds/día</span>
             </div>
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
-            Salida diaria promedio
-          </span>
-        </div>
 
-        {/* KPI 3: Cobertura Promedio (Días Restantes) */}
-        <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                Días de Cobertura
-              </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <Clock size={16} />
+            {/* KPI 3: Cobertura Promedio (Días Restantes) */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+                    Días de Cobertura
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Clock size={16} />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : Math.round(Number(metrics?.averageDaysRemaining || 0))}
+                  </span>
+                  <span className="text-[11px] text-base-content/50 font-medium">días</span>
+                </div>
               </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight leading-tight block break-words">
-                {isLoadingMetrics ? '...' : Math.round(Number(metrics?.averageDaysRemaining || 0))}
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Duración estimada del stock
               </span>
-              <span className="text-[11px] text-base-content/50 font-medium">días</span>
             </div>
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
-            Duración estimada del stock
-          </span>
-        </div>
 
-        {/* KPI 4: Capital en Stock Muerto */}
-        <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-bold text-rose-500 uppercase tracking-wider">
-                Stock Muerto
-              </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
-                <Skull size={16} />
+            {/* KPI 4: Capital en Stock Muerto */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-rose-500 uppercase tracking-wider">
+                    Stock Muerto
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                    <Skull size={16} />
+                  </div>
+                </div>
+                <div className="mt-2">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-rose-500 tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : formatMoney(metrics?.deadStockCapital)}
+                  </span>
+                </div>
               </div>
-            </div>
-            <div className="mt-2">
-              <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-rose-500 tracking-tight leading-tight block break-words">
-                {isLoadingMetrics ? '...' : formatMoney(metrics?.deadStockCapital)}
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Dinero sin movimiento en período
               </span>
             </div>
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
-            Dinero sin movimiento en período
-          </span>
-        </div>
+          </>
+        ) : (
+          <>
+            {/* Modo Sin Stock - KPI 1: Velocidad Global */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-sky-500 uppercase tracking-wider">
+                    Velocidad Global
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center shrink-0">
+                    <Zap size={16} />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-sky-500 tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : Number(metrics?.globalVelocity || 0).toFixed(1)}
+                  </span>
+                  <span className="text-[11px] text-base-content/50 font-medium">uds/día</span>
+                </div>
+              </div>
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Salida diaria promedio
+              </span>
+            </div>
+
+            {/* Modo Sin Stock - KPI 2: Unidades Vendidas */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-primary uppercase tracking-wider">
+                    Unidades Vendidas
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <ShoppingBag size={16} />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-base-content tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : (metrics?.totalUnitsSold ?? 0).toLocaleString('en-US')}
+                  </span>
+                  <span className="text-[11px] text-base-content/50 font-medium">uds</span>
+                </div>
+              </div>
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Período: {periodBadgeLabel}
+              </span>
+            </div>
+
+            {/* Modo Sin Stock - KPI 3: Ventas del Período */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+                    Ventas del Período
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Coins size={16} />
+                  </div>
+                </div>
+                <div className="mt-2">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : formatMoney(metrics?.totalSalesRevenue)}
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Facturación acumulada
+              </span>
+            </div>
+
+            {/* Modo Sin Stock - KPI 4: Productos con Movimiento */}
+            <div className="card bg-base-100 p-3.5 sm:p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-violet-500 uppercase tracking-wider">
+                    Con Movimiento
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-violet-500/10 text-violet-500 flex items-center justify-center shrink-0">
+                    <Package size={16} />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-base sm:text-xl lg:text-2xl font-bold font-mono text-violet-500 tracking-tight leading-tight block break-words">
+                    {isLoadingMetrics ? '...' : (metrics?.activeSellingProducts ?? 0)}
+                  </span>
+                  <span className="text-[11px] text-base-content/50 font-medium">variantes</span>
+                </div>
+              </div>
+              <span className="text-[10px] sm:text-[11px] text-base-content/50 block mt-1">
+                Productos vendidos en período
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 3. BARRA DE FILTROS (Categoría, Rubro, Marca, Estado de Rotación y Buscador) */}
@@ -759,7 +971,7 @@ export const DemandForecastingPage = () => {
               enableDefaultOption={true}
               value={rotationFilter}
               onChange={e => setRotationFilter(e.target.value)}
-              options={ROTATION_FILTER_OPTIONS}
+              options={rotationFilterOptions}
             />
           </div>
         </div>
@@ -778,7 +990,7 @@ export const DemandForecastingPage = () => {
             }`}
           >
             <ScatterChartIcon size={16} />
-            <span>Matriz BCG & Análisis</span>
+            <span>{inventoryTrackingEnabled ? 'Matriz BCG & Análisis' : 'Tendencia de Demanda'}</span>
           </button>
 
           <button
@@ -791,7 +1003,7 @@ export const DemandForecastingPage = () => {
             }`}
           >
             <TableIcon size={16} />
-            <span>Reporte de Acción & Cobertura</span>
+            <span>{inventoryTrackingEnabled ? 'Reporte de Acción & Cobertura' : 'Detalle de Ventas por Producto'}</span>
             {totalElements > 0 && (
               <span className="badge badge-sm badge-neutral font-mono font-bold">
                 {totalElements}
@@ -810,8 +1022,9 @@ export const DemandForecastingPage = () => {
               <p className="text-xs text-base-content/50 mt-2">Cargando modelos analíticos y matriz BCG...</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Gráfica 1: Matriz BCG de 4 Cuadrantes */}
+            <div className={`grid grid-cols-1 ${inventoryTrackingEnabled ? 'lg:grid-cols-2' : ''} gap-6`}>
+              {/* Gráfica 1: Matriz BCG de 4 Cuadrantes (Solo en modo Con Stock) */}
+              {inventoryTrackingEnabled && (
               <div className="card bg-base-100 p-5 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between pb-3 border-b border-base-200/60 mb-4">
@@ -872,6 +1085,7 @@ export const DemandForecastingPage = () => {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Gráfica 2: Curva de Tendencia y Estacionalidad */}
               <div className="card bg-base-100 p-5 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
@@ -886,7 +1100,7 @@ export const DemandForecastingPage = () => {
                           Curva de Tendencia de Demanda
                         </h3>
                         <p className="text-[11px] text-base-content/60">
-                          Comportamiento histórico y picos de venta de los últimos {daysHistory} días
+                          Comportamiento histórico y picos de venta {periodDescription}
                         </p>
                       </div>
                     </div>
@@ -918,7 +1132,7 @@ export const DemandForecastingPage = () => {
                     <span className="w-2.5 h-2.5 rounded-full bg-primary" />
                     <span>Volumen de salida acumulado</span>
                   </span>
-                  <span className="font-mono text-[11px]">Intervalo: {daysHistory} días</span>
+                  <span className="font-mono text-[11px]">Intervalo: {periodBadgeLabel}</span>
                 </div>
               </div>
             </div>
@@ -955,7 +1169,7 @@ export const DemandForecastingPage = () => {
               <div className="space-y-3">
                 {reportData.map((row, index) => {
                   const coverageInfo = getCoverageBadgeInfo(row.daysRemaining);
-                  const rotationInfo = getRotationBadgeInfo(row.rotationStatus);
+                  const rotationInfo = getRotationBadgeInfo(row.rotationStatus, inventoryTrackingEnabled);
                   const actionInfo = getSuggestedActionInfo(row.suggestedAction);
                   const ActionIcon = actionInfo.icon;
 
@@ -976,17 +1190,30 @@ export const DemandForecastingPage = () => {
                             {row.variantName}
                           </p>
                         </div>
-                        <ComerziaBadge label={coverageInfo.label} variant={coverageInfo.variant} />
+                        {inventoryTrackingEnabled ? (
+                          <ComerziaBadge label={coverageInfo.label} variant={coverageInfo.variant} />
+                        ) : (
+                          <ComerziaBadge label={rotationInfo.label} variant={rotationInfo.variant} />
+                        )}
                       </div>
 
                       {/* Grilla 2x2 Financiera & Logística */}
                       <div className="grid grid-cols-2 gap-2 text-center pt-1">
-                        <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
-                          <span className="text-[10px] text-base-content/50 block">Stock Actual</span>
-                          <span className="text-xs sm:text-sm font-bold font-mono text-base-content">
-                            {row.currentStock} uds
-                          </span>
-                        </div>
+                        {inventoryTrackingEnabled ? (
+                          <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
+                            <span className="text-[10px] text-base-content/50 block">Stock Actual</span>
+                            <span className="text-xs sm:text-sm font-bold font-mono text-base-content">
+                              {row.currentStock ?? 0} uds
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
+                            <span className="text-[10px] text-base-content/50 block">Unidades Vendidas</span>
+                            <span className="text-xs sm:text-sm font-bold font-mono text-base-content">
+                              {row.unitsSold ?? 0} uds
+                            </span>
+                          </div>
+                        )}
 
                         <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
                           <span className="text-[10px] text-base-content/50 block">Velocidad Diaria</span>
@@ -995,22 +1222,33 @@ export const DemandForecastingPage = () => {
                           </span>
                         </div>
 
-                        <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
-                          <span className="text-[10px] text-base-content/50 block">Rotación</span>
-                          <div className="mt-0.5">
-                            <ComerziaBadge label={rotationInfo.label} variant={rotationInfo.variant} />
-                          </div>
-                        </div>
+                        {inventoryTrackingEnabled ? (
+                          <>
+                            <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
+                              <span className="text-[10px] text-base-content/50 block">Rotación</span>
+                              <div className="mt-0.5">
+                                <ComerziaBadge label={rotationInfo.label} variant={rotationInfo.variant} />
+                              </div>
+                            </div>
 
-                        <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
-                          <span className="text-[10px] text-base-content/50 block">Acción Sugerida</span>
-                          <div className="mt-0.5 overflow-x-auto no-scrollbar">
-                            <span className={`badge badge-xs inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] whitespace-nowrap shrink-0 ${actionInfo.badgeClass}`}>
-                              <ActionIcon size={10} className="shrink-0" />
-                              <span className="whitespace-nowrap font-bold">{actionInfo.label}</span>
+                            <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left">
+                              <span className="text-[10px] text-base-content/50 block">Acción Sugerida</span>
+                              <div className="mt-0.5 overflow-x-auto no-scrollbar">
+                                <span className={`badge badge-xs inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] whitespace-nowrap shrink-0 ${actionInfo.badgeClass}`}>
+                                  <ActionIcon size={10} className="shrink-0" />
+                                  <span className="whitespace-nowrap font-bold">{actionInfo.label}</span>
+                                </span>
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="bg-base-200/50 p-2 rounded-xl border border-base-200 text-left col-span-2">
+                            <span className="text-[10px] text-base-content/50 block">Total Vendido</span>
+                            <span className="text-xs sm:text-sm font-bold font-mono text-primary">
+                              {formatMoney(row.totalSales)}
                             </span>
                           </div>
-                        </div>
+                        )}
                       </div>
                     </article>
                   );

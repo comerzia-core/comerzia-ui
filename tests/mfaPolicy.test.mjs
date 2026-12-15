@@ -93,3 +93,16 @@ test('number notation and numeric-looking keys match the backend canonical proto
   assert.equal(await bindMfaOperation('MANAGE_SAAS_TEAM','PATCH:/saas/team/target',body),
     'PATCH:/saas/team/target#' + createHash('sha256').update(expected).digest('hex'));
 });
+
+
+test('plan QR multipart intent matches the server contract with and without a replacement image', async () => {
+  for (const withFile of [false, true]) {
+    const body = new FormData();
+    body.append('settings', new Blob(['{"receiverName":"Authorized","instructions":"Test"}'], {type:'application/json'}));
+    if (withFile) body.append('qr', new File(['qr-fixture'],'qr.png',{type:'image/png'}));
+    const files = withFile ? '{"qr":[{"digest":"' + createHash('sha256').update('qr-fixture').digest('hex') + '","name":"qr.png","type":"image/png"}]}' : '{}';
+    const expected = '{"body":{"instructions":"Test","receiverName":"Authorized"},"files":' + files + '}\n{}';
+    assert.equal(await bindMfaOperation('UPDATE_SECURITY_SETTINGS','PUT:/saas/plans/702/payment-options/12',body),
+      'PUT:/saas/plans/702/payment-options/12#'+createHash('sha256').update(expected).digest('hex'));
+  }
+});

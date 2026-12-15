@@ -14,6 +14,8 @@ export function SubscriptionPaymentDetail({ payment }: { payment: SubscriptionPa
   return <div className="space-y-3"><p className="font-bold">{payment.planName} · {payment.months} meses · {payment.amount.toFixed(2)} {payment.currency}</p>
     <p className="text-sm break-all">Referencia: {payment.reference}</p><p className="text-sm">{payment.statusLabel}</p>
     {payment.message && <p className="rounded-xl bg-base-200 p-3 text-sm">{payment.message}</p>}
+    {payment.quotedReceiverName && <p className="text-sm">Titular al solicitar el pago: {payment.quotedReceiverName}</p>}
+    {payment.quotedQrUrl && <img src={payment.quotedQrUrl} alt="QR utilizado al solicitar el pago" className="max-h-48 max-w-full mx-auto object-contain" />}
     {image && <img src={image} alt="Comprobante de pago" className="max-h-96 max-w-full mx-auto object-contain rounded-xl" />}
     {failed && <p role="alert" className="text-xs text-error">No se pudo cargar el comprobante.</p>}
   </div>;

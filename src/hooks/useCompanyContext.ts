@@ -14,10 +14,12 @@ export const useCompanyContext = () => {
         // Si no hay settings, es un Admin SaaS y usamos los defaults
         commercialName: settings?.commercialName || defaultCompanyName,
         timezone: settings?.timezone || browserTimezone,
-        currencyCode: settings?.currencyCode || 'BOB', 
+        currencyCode: settings?.currencyCode || 'BOB',
+        locale: settings?.locale || 'es-BO',
+        countryCode: settings?.countryCode,
         logoUrl: settings?.logoUrl || null,
-        
+
         // Bandera útil por si alguna vista necesita saber si es un inquilino real
-        isTenant: !!settings 
+        isTenant: !!settings
     };
 };

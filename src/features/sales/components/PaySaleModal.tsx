@@ -3,12 +3,12 @@ import { ComerziaModal } from '../../../components/ui/ComerziaModal';
 import { ComerziaInput } from '../../../components/ui/ComerziaInput';
 import { BtnCancel, BtnSave } from '../../../components/ui/CrudButtons';
 import { salesService } from '../services/salesService';
-import type { SaleResponse } from '../types/sales';
+import type { CustomerProfileResponse, SaleResponse } from '../types/sales';
 import { useToast } from '../../../context/ToastContext';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { useLoadDictionaries } from '../../../hooks/useLoadDictionaries';
 import { DICTIONARIES } from '../../../config/dictionaries';
-import { Banknote, QrCode, Split, CheckCircle, ImageOff } from 'lucide-react';
+import { Banknote, QrCode, Split, CheckCircle, ImageOff, UserCheck, X } from 'lucide-react';
 import { getCardImageUrl } from '../../../utils/image';
 import { getPosOperationMessage } from '../../pos/utils/posOperationMessages';
 
@@ -17,12 +17,34 @@ interface Props {
   onClose: () => void;
   sale: SaleResponse | null;
   shiftId: string;
-  onPaymentSuccess: (saleId: string, saleNumber?: string) => void;
+  onPaymentSuccess: (saleId: string, saleNumber?: string, completedSale?: SaleResponse) => void;
+  directSummary?: {
+    totalAmount: number;
+    itemCount: number;
+    discountedAmount: number;
+  } | null;
+  onDirectCheckout?: (payments: { paymentType: number; amount: number }[]) => Promise<SaleResponse>;
+  customerRegistrationEnabled?: boolean;
+  selectedCustomer?: CustomerProfileResponse | null;
+  onOpenCustomerModal?: () => void;
+  onClearCustomer?: () => void;
 }
 
 type PaymentMode = 'CASH' | 'QR' | 'MIXED';
 
-export const PaySaleModal = ({ isOpen, onClose, sale, shiftId, onPaymentSuccess }: Props) => {
+export const PaySaleModal = ({
+  isOpen,
+  onClose,
+  sale,
+  shiftId,
+  onPaymentSuccess,
+  directSummary = null,
+  onDirectCheckout,
+  customerRegistrationEnabled = false,
+  selectedCustomer = null,
+  onOpenCustomerModal,
+  onClearCustomer
+}: Props) => {
   const { userProfile } = useAuthStore();
   const currencyCode = userProfile?.companySettings?.currencyCode || 'USD';
   const companyQrUrl = userProfile?.companySettings?.companyQrUrl;
@@ -41,18 +63,21 @@ export const PaySaleModal = ({ isOpen, onClose, sale, shiftId, onPaymentSuccess 
   const [shakeKey, setShakeKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const isDirectMode = !sale && !!directSummary && !!onDirectCheckout;
+  const effectiveTotalAmount = sale ? sale.totalAmount : (directSummary?.totalAmount ?? 0);
+
   // Inicialización al abrir modal
   useEffect(() => {
-    if (isOpen && sale) {
+    if (isOpen && (sale || directSummary)) {
       setPaymentMode('CASH');
-      setCashAmount(sale.totalAmount);
+      setCashAmount(effectiveTotalAmount);
       setQrAmount('');
     }
-  }, [isOpen, sale]);
+  }, [isOpen, sale, directSummary, effectiveTotalAmount]);
 
-  if (!sale) return null;
+  if (!sale && !isDirectMode) return null;
 
-  const totalAmount = sale.totalAmount;
+  const totalAmount = effectiveTotalAmount;
   const numCash = typeof cashAmount === 'number' ? cashAmount : 0;
   const numQr = typeof qrAmount === 'number' ? qrAmount : 0;
 
@@ -171,16 +196,22 @@ export const PaySaleModal = ({ isOpen, onClose, sale, shiftId, onPaymentSuccess 
 
     setIsSubmitting(true);
     try {
-      await salesService.processPayment(sale.id, {
-        shiftId,
-        payments: paymentsToSend
-      });
-
-      toastSuccess("Cobro procesado exitosamente.");
-      const paidSaleId = sale.id;
-      const paidSaleNumber = sale.saleNumber;
-      onClose();
-      onPaymentSuccess(paidSaleId, paidSaleNumber);
+      if (isDirectMode && onDirectCheckout) {
+        const completedSale = await onDirectCheckout(paymentsToSend);
+        toastSuccess("Venta registrada y cobrada exitosamente.");
+        onClose();
+        onPaymentSuccess(completedSale.id, completedSale.saleNumber, completedSale);
+      } else if (sale) {
+        const paidSale = await salesService.processPayment(sale.id, {
+          shiftId,
+          payments: paymentsToSend
+        });
+        toastSuccess("Cobro procesado exitosamente.");
+        const paidSaleId = sale.id;
+        const paidSaleNumber = sale.saleNumber;
+        onClose();
+        onPaymentSuccess(paidSaleId, paidSaleNumber, paidSale);
+      }
     } catch (error: unknown) {
       console.error('Sale payment failed:', error);
       toastError(getPosOperationMessage(error, 'No se pudo completar el cobro.'));
@@ -221,7 +252,7 @@ export const PaySaleModal = ({ isOpen, onClose, sale, shiftId, onPaymentSuccess 
     <ComerziaModal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Procesar Cobro ${sale.saleNumber ? `- Venta #${sale.saleNumber}` : ''}`}
+      title={sale?.saleNumber ? `Procesar Cobro - Venta #${sale.saleNumber}` : 'Cobro Directo en Caja'}
       size={showQrSection ? "xl" : "lg"}
     >
       <div className="space-y-4 sm:space-y-5 pt-1">
@@ -233,15 +264,62 @@ export const PaySaleModal = ({ isOpen, onClose, sale, shiftId, onPaymentSuccess 
               {currencyCode} {totalAmount.toFixed(2)}
             </h3>
           </div>
-          {sale.details && (
+          {(sale?.details || directSummary) && (
             <div className="text-right text-xs text-base-content/60">
-              <p className="font-medium">{sale.details.length} {sale.details.length === 1 ? 'producto' : 'productos'}</p>
-              {sale.discountedAmount > 0 && (
-                <p className="text-error font-semibold text-[11px]">Desc: -{currencyCode} {sale.discountedAmount.toFixed(2)}</p>
+              <p className="font-medium">
+                {sale?.details ? sale.details.length : (directSummary?.itemCount ?? 0)}{' '}
+                {(sale?.details ? sale.details.length : (directSummary?.itemCount ?? 0)) === 1 ? 'producto' : 'productos'}
+              </p>
+              {((sale?.discountedAmount ?? directSummary?.discountedAmount ?? 0) > 0) && (
+                <p className="text-error font-semibold text-[11px]">
+                  Desc: -{currencyCode} {(sale?.discountedAmount ?? directSummary?.discountedAmount ?? 0).toFixed(2)}
+                </p>
               )}
             </div>
           )}
         </div>
+
+        {/* Cliente opcional antes de confirmar cobro directo (Opción 1) */}
+        {isDirectMode && customerRegistrationEnabled && onOpenCustomerModal && (
+          <div className="p-3 rounded-2xl bg-base-200/50 border border-base-200 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <UserCheck size={16} />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-base-content/50 block">
+                  Cliente (Opcional)
+                </span>
+                <span className="text-xs sm:text-sm font-semibold text-base-content truncate block">
+                  {selectedCustomer
+                    ? (selectedCustomer.fullName || `${selectedCustomer.firstName || ''} ${selectedCustomer.paternalSurname || ''}`.trim() || 'Cliente asignado')
+                    : 'Consumidor Final'}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {selectedCustomer && onClearCustomer && (
+                <button
+                  type="button"
+                  onClick={onClearCustomer}
+                  disabled={isSubmitting}
+                  className="btn btn-ghost btn-xs text-error"
+                  title="Quitar cliente"
+                >
+                  <X size={14} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenCustomerModal}
+                disabled={isSubmitting}
+                className="btn btn-xs sm:btn-sm btn-outline btn-primary rounded-xl"
+              >
+                {selectedCustomer ? 'Cambiar' : 'Asignar Cliente'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Selector de Método de Pago Superior (Siempre arriba en PC y Mobile) */}
         <div>

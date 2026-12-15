@@ -29,7 +29,6 @@ export const EmployeeModal = ({ isOpen, onClose, onSaved, employee }: Props) => 
   const isEditing = !!employee;
   const { options, isLoading: isLoadingDicts } = useLoadDictionaries([
     DICTIONARIES.DOCUMENT_TYPE,
-    DICTIONARIES.DOCUMENT_EXTENSION,
     DICTIONARIES.PAYMENT_FREQUENCY
   ]);
   const { error: toastError } = useToast();
@@ -56,7 +55,6 @@ export const EmployeeModal = ({ isOpen, onClose, onSaved, employee }: Props) => 
     maternalSurname: '',
     documentType: '' as string | number,
     documentNumber: '',
-    extension: '' as string | number,
     phoneNumber: '',
     email: ''
   });
@@ -148,7 +146,6 @@ export const EmployeeModal = ({ isOpen, onClose, onSaved, employee }: Props) => 
         maternalSurname: detail.maternalSurname || '',
         documentType: detail.documentType?.code || '',
         documentNumber: detail.documentNumber || '',
-        extension: detail.documentExtension?.code || '',
         phoneNumber: detail.phoneNumber || '',
         email: detail.email || ''
       });
@@ -174,7 +171,6 @@ export const EmployeeModal = ({ isOpen, onClose, onSaved, employee }: Props) => 
       maternalSurname: '',
       documentType: '',
       documentNumber: '',
-      extension: '',
       phoneNumber: '',
       email: ''
     });
@@ -265,7 +261,6 @@ export const EmployeeModal = ({ isOpen, onClose, onSaved, employee }: Props) => 
         maternalSurname: person.maternalSurname.trim() || undefined,
         documentType: person.documentType ? Number(person.documentType) : undefined,
         documentNumber: person.documentNumber.trim() || undefined,
-        extension: person.extension ? Number(person.extension) : undefined,
         phoneNumber: person.phoneNumber.trim() || undefined,
         email: person.email.trim() || undefined
       };
@@ -391,7 +386,7 @@ export const EmployeeModal = ({ isOpen, onClose, onSaved, employee }: Props) => 
 
               {/* Fila de Documentos (Opcionales) */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="md:col-span-5">
+                <div className="md:col-span-6">
                   <ComerziaSelect
                     label="Tipo Doc."
                     options={options[DICTIONARIES.DOCUMENT_TYPE] || []}
@@ -402,22 +397,11 @@ export const EmployeeModal = ({ isOpen, onClose, onSaved, employee }: Props) => 
                     shakeKey={shakeKey}
                   />
                 </div>
-                <div className="md:col-span-4">
+                <div className="md:col-span-6">
                   <ComerziaInput
-                    label="Nro Doc."
+                    label="Número de documento"
                     value={person.documentNumber}
-                    onChange={e => setPerson({ ...person, documentNumber: handleNumericInput(e.target.value, 12) })}
-                    shakeKey={shakeKey}
-                  />
-                </div>
-                <div className="md:col-span-3">
-                  <ComerziaSelect
-                    label="Ext."
-                    options={options[DICTIONARIES.DOCUMENT_EXTENSION] || []}
-                    value={person.extension}
-                    onChange={e => setPerson({ ...person, extension: e.target.value })}
-                    isLoading={isLoadingDicts}
-                    enableDefaultOption
+                    onChange={e => setPerson({ ...person, documentNumber: e.target.value.slice(0, 20) })}
                     shakeKey={shakeKey}
                   />
                 </div>

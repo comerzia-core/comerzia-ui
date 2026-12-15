@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
+const country={code:'BO',name:'Bolivia',callingCode:'591',currencyCode:'BOB',locale:'es-BO',defaultTimezone:'America/La_Paz',timezones:['America/La_Paz'],publicRegistrationEnabled:true,minNationalLength:8,maxNationalLength:8};
 const company={id:'CompanyOpaque',legalName:'Empresa Ejemplo',commercialName:'Tienda ejemplo',taxId:'123456789',active:true,status:true,planName:'Inicial',subscriptionLabel:'Activa',saasCompanySettingsResponse:{timezone:'America/La_Paz',currencyCode:'BOB'},subscriptionHistory:[]};
 const paged=rows=>({content:rows,totalElements:rows.length,totalPages:rows.length?1:0});
 const access={operational:true,companyActive:true,planName:'Inicial',planTypeCode:702,validUntil:'2026-11-15T12:00:00Z',unlimited:false,branches:1,users:1,products:10,maxBranches:1,maxUsers:3,maxProducts:500};
 const payment={id:'PaymentOpaque',companyName:'Tienda ejemplo',planName:'Inicial',planTypeCode:702,months:1,amount:49,currency:'BOB',reference:'BANCO-123',statusCode:1401,statusLabel:'Pendiente',pending:true,requestedAt:'2026-10-15T14:00:00Z',reviewedAt:null,message:null,receiptUrl:null};
-const dictionaries={'document-type':[{code:101,label:'Cédula de Identidad'}],'document-extension':[{code:201,label:'La Paz'}],
+const dictionaries={'document-type':[{code:101,label:'Cédula de Identidad'}],
  'plan-type':[{code:701,label:'Free'},{code:702,label:'Inicial'},{code:705,label:'Perpetuo'}],
  'saas-team-role':[{code:1301,label:'Administración'},{code:1302,label:'Finanzas'},{code:1303,label:'Soporte'}],
  'subscription-payment-status':[{code:1401,label:'Pendiente'},{code:1402,label:'Aprobado'}]};
-async function prepare(page,role,path,extra=''){
+async function prepare(page,role,path,extra='',regionalStepUp=false){
  const calls=[],writes=[],requests=[];
  let accountDisabled=false,companyActive=true;
  await page.route('**/api/**',async route=>{
@@ -15,6 +16,8 @@ async function prepare(page,role,path,extra=''){
   requests.push({name,search:url.search});
   if(name==='/auth/mfa/step-up') return route.fulfill({json:{grantToken:'synthetic-ui-grant',expiresAt:'2099-01-01T00:00:00Z',action:req.postDataJSON().action}});
   if(req.method()!=='GET'){
+   if(regionalStepUp && (name.startsWith('/saas/countries/') || /\/saas\/plans\/\d+\/payment-options\/\d+$/.test(name)) && !req.headers()['x-mfa-step-up-grant'])
+    return route.fulfill({status:403,json:{code:'mfa_step_up_required',errors:[{field:'actionType',reason:'UPDATE_SECURITY_SETTINGS'}]}});
    writes.push({name,body:req.postData(),grant:req.headers()['x-mfa-step-up-grant']});
    if(name.endsWith('/access')) accountDisabled=req.postDataJSON().disabled;
    if(name.endsWith('/status')) companyActive=req.postDataJSON().active;
@@ -25,13 +28,16 @@ async function prepare(page,role,path,extra=''){
    return route.fulfill({json:{}});
   }
   let result;
-  if(name.endsWith('/realtime/stream'))return route.fulfill({contentType:'text/event-stream',body:'event: connected\ndata: {}\n\n'});
-  if(name==='/profile/mfa')result={configured:true,status:'ACTIVE'};
+  if(name==='/public/platform/config') result={platformMode:'PRIVATE',publicRegistrationEnabled:false,publicLandingEnabled:false,publicCatalogsEnabled:true,brandName:'Comerzia'};
+  else if(name.endsWith('/realtime/stream'))return route.fulfill({contentType:'text/event-stream',body:'event: connected\ndata: {}\n\n'});
+  else if(name==='/profile/mfa')result={configured:true,status:'ACTIVE'};
   else if(name==='/generic/dictionaries')result=dictionaries;
   else if(name==='/saas/directory'||name==='/saas/companies')result=paged([company]);
   else if(name==='/saas/companies/CompanyOpaque')result={...company,status:companyActive};
   else if(name==='/saas/plans')result=[{code:701,name:'Free',monthlyPrice:0,maxBranches:1,maxUsers:1,maxProducts:50,requiresExpiry:false,unlimited:false},{code:702,name:'Inicial',monthlyPrice:49,maxBranches:1,maxUsers:3,maxProducts:500,requiresExpiry:true,unlimited:false}];
-  else if(name==='/saas/cities')result=paged([{id:'CityOpaque',name:'La Paz',country:'Bolivia'}]);
+  else if(name==='/saas/countries')result=paged([country]);
+  else if(name==='/generic/countries')result=[country];
+  else if(name==='/saas/plans/702/payment-options')result=[{months:1,qrUrl:'https://example.test/qr.png',receiverName:'Comerzia',instructions:'Pago manual',currency:'BOB'}];
   else if(name==='/saas/audit')result=paged([{id:'AuditOpaque',occurredAt:'2026-10-15T12:00:00Z',companyName:'Tienda ejemplo',username:'ana',module:'SAAS',action:'UPDATE',entity:'Tenant',before:'{"status":true}',after:'{"status":false}'}]);
   else if(name.endsWith('/subscription-access')||name==='/tenant/billing/access')result=access;
   else if(name.endsWith('/branches'))result=paged([{id:'BranchOpaque',name:'Casa Matriz',address:'Centro',status:true}]);
@@ -47,12 +53,12 @@ async function prepare(page,role,path,extra=''){
   else if(name.endsWith('/billing/requests'))result=paged([payment]);
   else if(name==='/tenant/subscriptions/plans')result=[{id:'InitialOpaque',code:702,name:'Inicial',monthlyPrice:49,baseMaxBranches:1,baseMaxUsers:3,baseMaxProducts:500}];
   else if(name==='/tenant/billing/quote')result={planTypeCode:702,planName:'Inicial',months:Number(url.searchParams.get('months')),amount:Number(url.searchParams.get('months'))*49,monthlyPrice:49,currency:'BOB',receiverName:'Comerzia',
-   qrUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=',instructions:'Usa referencia',validityRule:'Conserva los días vigentes al renovar.'};
+   fingerprint:'1'.repeat(64),qrUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=',instructions:'Usa referencia',validityRule:'Conserva los días vigentes al renovar.'};
   else if(name==='/saas/dashboard')result={companies:1,activeCompanies:1,suspendedCompanies:0,expiredSubscriptions:0};
   else return route.fulfill({status:404,json:{message:'Unexpected test route: '+name}});
   return route.fulfill({json:result});
  });
- await page.goto('/tests/saas/index.html?role='+role+'&path='+encodeURIComponent(path)+extra,{waitUntil:'domcontentloaded'});
+ await page.goto('/tests/saas/index.html?role='+role+'&path='+encodeURIComponent(path)+extra,{waitUntil:'load'});
  return {calls,writes,requests};
 }
 async function actions(page,info,text){
@@ -157,7 +163,9 @@ test('alta Free envía el contrato acordado sin una fecha de vencimiento',async(
  await expect(page.getByText('Temporal456!',{exact:true})).toBeVisible();
  const submitted=JSON.parse(writes.find(write=>write.name==='/saas/companies').body);
  expect(submitted.subscription).toEqual({planTypeCode:701,validUntil:null,extraBranches:0,extraUsers:0});
- expect(submitted.owner).toMatchObject({documentType:101,extension:null});
+ expect(submitted.owner).toMatchObject({documentType:101});
+ expect(submitted.owner).not.toHaveProperty('extension');
+ expect(submitted.company).toMatchObject({countryCode:'BO',timezone:'America/La_Paz'});
  await expect(page.getByText('NewOpaque',{exact:true})).toHaveCount(0);
 });
 
@@ -174,17 +182,40 @@ test('auditoría filtra la empresa sin mostrar su referencia y convierte fechas 
  await expect.poll(()=>requests.some(request=>request.name==='/saas/audit' && new URLSearchParams(request.search).get('from')===expected && new URLSearchParams(request.search).get('companyId')==='CompanyOpaque')).toBe(true);
 });
 
-test('catálogo global permite editar ciudades con controles adaptados a móvil',async({page},info)=>{
- const {writes}=await prepare(page,'ROOT','/saas/cities');
- await expect(page.getByRole('heading',{name:'Ciudades',exact:true})).toBeVisible();
- await actions(page,info,'La Paz');await page.getByText('Editar ciudad',{exact:true}).click();
- await page.getByRole('textbox',{name:'Ciudad',exact:true}).fill('La Paz centro');
+test('catálogo global permite editar países y habilitación pública en móvil y desktop',async({page},info)=>{
+ const {writes}=await prepare(page,'ROOT','/saas/system/countries','',true);
+ await expect(page.getByRole('heading',{name:'Países',exact:true})).toBeVisible();
+ await actions(page,info,'Bolivia');await page.getByText('Editar país',{exact:true}).click();
+ await expect(page.getByRole('textbox',{name:'Código de país ISO',exact:true})).toBeDisabled();
+ await page.getByRole('textbox',{name:'Nombre del país',exact:true}).fill('Bolivia editada');
  await page.getByRole('button',{name:'Guardar',exact:true}).click();
+ await expect(page.getByLabel('Código de la app autenticadora',{exact:true})).toBeVisible();
+ expect(writes).toHaveLength(0);
+ await page.getByLabel('Código de la app autenticadora',{exact:true}).fill('123456');
+ await page.getByRole('button',{name:'Autorizar',exact:true}).click();
  await expect.poll(()=>writes.length).toBe(1);
- expect(writes[0]).toMatchObject({name:'/saas/cities/CityOpaque'});
- expect(JSON.parse(writes[0].body)).toEqual({name:'La Paz centro',country:'Bolivia'});
- await expect(page.getByText('CityOpaque',{exact:true})).toHaveCount(0);
+ expect(writes[0].grant).toBe('synthetic-ui-grant');
+ expect(writes[0].name).toBe('/saas/countries/BO');
+ expect(JSON.parse(writes[0].body)).toMatchObject({name:'Bolivia editada',timezones:['America/La_Paz'],publicRegistrationEnabled:true});
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('QR de suscripción se guarda para el plan y período seleccionados',async({page},info)=>{
+ const {writes}=await prepare(page,'SAAS_OWNER','/saas/billing/plans','',true);
+ await expect(page.getByRole('heading',{name:'Planes y cupos',exact:true})).toBeVisible();
+ await actions(page,info,'Inicial');await page.getByText('Configurar QR por período',{exact:true}).click();
+ await page.getByLabel('Período de cobro',{exact:true}).selectOption('3');
+ await page.getByLabel('Titular receptor',{exact:true}).fill('Comerzia trimestral');
+ await page.getByLabel('QR de este plan y período',{exact:true}).setInputFiles({name:'qr.png',mimeType:'image/png',buffer:Buffer.from('fixture-qr')});
+ await page.getByRole('dialog').getByRole('button',{name:'Guardar',exact:true}).click();
+ await expect(page.getByLabel('Código de la app autenticadora',{exact:true})).toBeVisible();
+ expect(writes).toHaveLength(0);
+ await page.getByLabel('Código de la app autenticadora',{exact:true}).fill('123456');
+ await page.getByRole('button',{name:'Autorizar',exact:true}).click();
+ await expect.poll(()=>writes.some(write=>write.name==='/saas/plans/702/payment-options/3')).toBe(true);
+ expect(writes[0].grant).toBe('synthetic-ui-grant');
+ const body=writes.find(write=>write.name==='/saas/plans/702/payment-options/3').body;
+ expect(body).toContain('Comerzia trimestral');expect(body).toContain('qr.png');
 });
 
 test('personal se registra sin cuenta y acepta solo apellido materno',async({page})=>{

@@ -74,10 +74,11 @@ export const TerminalPage = () => {
   
   const isCashierRole = hasRole('CASHIER') || roles.includes('CASHIER');
   const isManagerOrOwner = hasRole('BRANCH_MANAGER') || roles.includes('BRANCH_MANAGER') || hasRole('OWNER') || roles.includes('OWNER');
-  const canAccessTerminal = isCashierRole || isManagerOrOwner || hasPermission('SAL_SALES_READ') || hasPermission('SAL_PROCESS_PAYMENT');
+  const canProcessPayment = hasPermission('SAL_PROCESS_PAYMENT');
+  const canUseOwnShift = isCashierRole || canProcessPayment || hasPermission('POS_SHIFTS_READ_OWN');
+  const canAccessTerminal = isCashierRole || isManagerOrOwner || hasPermission('SAL_SALES_READ') || canProcessPayment;
   
   // Permisos para acciones de cobro y cancelación
-  const canProcessPayment = hasPermission('SAL_PROCESS_PAYMENT');
   const canCancelSale = hasPermission('SAL_SALES_CANCEL');
 
   // Hardware & Impresión de Tickets
@@ -131,8 +132,8 @@ export const TerminalPage = () => {
   };
 
   const loadSummary = async (background = false) => {
-    // Si no es cajero, no consultamos turno activo ni mostramos arqueo
-    if (!isCashierRole) {
+    // Si no tiene permiso para operar su turno propio, no consultamos turno activo ni mostramos arqueo
+    if (!canUseOwnShift) {
       setSummary(null);
       setError(null);
       if (!background) setIsLoading(false);
@@ -290,8 +291,8 @@ export const TerminalPage = () => {
         </div>}
       </div>
 
-      {/* Summary Cards: Solo para cajeros con turno activo */}
-      {isCashierRole && summary && (
+      {/* Summary Cards: Solo para usuarios con turno propio activo */}
+      {canUseOwnShift && summary && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-base-100 rounded-2xl p-3.5 sm:p-4 shadow-xs border border-base-200 flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">

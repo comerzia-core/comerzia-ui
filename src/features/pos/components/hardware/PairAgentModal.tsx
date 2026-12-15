@@ -7,6 +7,7 @@ import { BtnCancel, BtnSave } from '../../../../components/ui/CrudButtons';
 import { hardwareService } from '../../services/hardwareService';
 import { branchService } from '../../../organization/services/branchService';
 import { useToast } from '../../../../context/ToastContext';
+import { useAuthStore } from '../../../../stores/useAuthStore';
 import type { HwAgentResponse } from '../../types/hardware';
 import { Laptop, Copy, Check, Clock, Info, ShieldCheck } from 'lucide-react';
 import { formatTimeForUser } from '../../../../utils/date';
@@ -20,6 +21,8 @@ interface Props {
 
 export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Props) => {
   const { error: toastError, success: toastSuccess } = useToast();
+  const { hasRole, hasPermission } = useAuthStore();
+  const canSelectBranch = hasRole('OWNER') || hasPermission('SWITCH_BRANCH');
 
   const [step, setStep] = useState<'form' | 'pin'>('form');
   const [createdAgent, setCreatedAgent] = useState<HwAgentResponse | null>(null);
@@ -51,10 +54,12 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
           name: '',
           branchId: '',
         });
-        loadBranches();
+        if (canSelectBranch) {
+          loadBranches();
+        }
       }
     }
-  }, [isOpen, initialAgent]);
+  }, [isOpen, initialAgent, canSelectBranch]);
 
   const loadBranches = async () => {
     setIsLoadingBranches(true);
@@ -96,7 +101,7 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
 
   const handleSubmit = async () => {
     setSubmitted(true);
-    if (!form.name.trim() || !form.branchId) {
+    if (!form.name.trim() || (canSelectBranch && !form.branchId)) {
       setShakeKey(prev => prev + 1);
       return;
     }
@@ -105,7 +110,7 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
     try {
       const res = await hardwareService.createAgent({
         name: form.name.trim(),
-        branchId: form.branchId || undefined,
+        branchId: canSelectBranch ? (form.branchId || undefined) : undefined,
       });
       setCreatedAgent(res);
       setStep('pin');
@@ -185,16 +190,23 @@ export const PairAgentModal = ({ isOpen, onClose, onSuccess, initialAgent }: Pro
           />
 
           {/* Sucursal asignada */}
-          <ComerziaSelect
-            label="Sucursal Asignada"
-            options={branches}
-            value={form.branchId}
-            onChange={e => setForm(prev => ({ ...prev, branchId: e.target.value }))}
-            isRequired
-            error={submitted && !form.branchId ? 'La sucursal es requerida' : undefined}
-            shakeKey={shakeKey}
-            placeholder={isLoadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal'}
-          />
+          {canSelectBranch ? (
+            <ComerziaSelect
+              label="Sucursal Asignada"
+              options={branches}
+              value={form.branchId}
+              onChange={e => setForm(prev => ({ ...prev, branchId: e.target.value }))}
+              isRequired
+              error={submitted && !form.branchId ? 'La sucursal es requerida' : undefined}
+              shakeKey={shakeKey}
+              placeholder={isLoadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal'}
+            />
+          ) : (
+            <div className="p-3 bg-base-200/50 rounded-xl border border-base-200 text-xs text-base-content/70 flex items-center gap-2">
+              <ShieldCheck size={15} className="text-primary shrink-0" />
+              <span>La terminal se vinculará automáticamente a tu sucursal asignada.</span>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4 pt-1">

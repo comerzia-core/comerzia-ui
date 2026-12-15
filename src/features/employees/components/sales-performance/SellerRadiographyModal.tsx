@@ -7,6 +7,7 @@ import { BtnCancel } from '../../../../components/ui/CrudButtons';
 import { salesPerformanceService } from '../../services/salesPerformanceService';
 import type { SellerPerformanceDetailResponse } from '../../types/salesPerformance';
 import { ComerziaBarChart } from '../../../../components/ui/charts';
+import { useAuthStore } from '../../../../stores/useAuthStore';
 import {
   Store,
   Package,
@@ -34,6 +35,7 @@ export const SellerRadiographyModal: React.FC<Props> = ({
   branchId,
   currencyCode
 }) => {
+  const inventoryTrackingEnabled = useAuthStore(state => state.userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
   const [detail, setDetail] = useState<SellerPerformanceDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'products' | 'branches'>('products');
@@ -70,17 +72,20 @@ export const SellerRadiographyModal: React.FC<Props> = ({
     }
   };
 
+  const showProfitMetrics = inventoryTrackingEnabled
+    && (detail?.topProducts?.some(p => p.netProfit !== null) ?? true);
+
   const chartSeries = [
     {
       dataKey: 'grossSales',
       name: 'Ventas Brutas',
       color: '#4f46e5' // Indigo
     },
-    {
+    ...(showProfitMetrics ? [{
       dataKey: 'netProfit',
       name: 'Ganancia Neta',
       color: '#10b981' // Emerald
-    }
+    }] : [])
   ];
 
   if (!isOpen) return null;
@@ -214,9 +219,13 @@ export const SellerRadiographyModal: React.FC<Props> = ({
                         <th className="text-right whitespace-nowrap">Venta Bruta</th>
                         <th className="text-right whitespace-nowrap">Descuentos</th>
                         <th className="text-right whitespace-nowrap">Venta Neta</th>
-                        <th className="text-right whitespace-nowrap">Costo</th>
-                        <th className="text-right whitespace-nowrap">Ganancia</th>
-                        <th className="text-center whitespace-nowrap">Margen</th>
+                        {showProfitMetrics && (
+                          <>
+                            <th className="text-right whitespace-nowrap">Costo</th>
+                            <th className="text-right whitespace-nowrap">Ganancia</th>
+                            <th className="text-center whitespace-nowrap">Margen</th>
+                          </>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -256,25 +265,29 @@ export const SellerRadiographyModal: React.FC<Props> = ({
                           <td className="text-right font-mono font-bold text-base-content whitespace-nowrap">
                             {formatMoney(prod.netSales)}
                           </td>
-                          <td className="text-right font-mono text-base-content/60 whitespace-nowrap">
-                            {formatMoney(prod.cost)}
-                          </td>
-                          <td className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                            {formatMoney(prod.netProfit)}
-                          </td>
-                          <td className="text-center whitespace-nowrap">
-                            <span
-                              className={`badge badge-xs text-[10px] font-bold font-mono py-1 px-1.5 ${
-                                prod.profitMargin >= 30
-                                  ? 'badge-success text-white'
-                                  : prod.profitMargin >= 15
-                                  ? 'badge-warning text-white'
-                                  : 'badge-error text-white'
-                              }`}
-                            >
-                              {Number(prod.profitMargin).toFixed(1)}%
-                            </span>
-                          </td>
+                          {showProfitMetrics && (
+                            <>
+                              <td className="text-right font-mono text-base-content/60 whitespace-nowrap">
+                                {formatMoney(prod.cost)}
+                              </td>
+                              <td className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                                {formatMoney(prod.netProfit)}
+                              </td>
+                              <td className="text-center whitespace-nowrap">
+                                <span
+                                  className={`badge badge-xs text-[10px] font-bold font-mono py-1 px-1.5 ${
+                                    (prod.profitMargin ?? 0) >= 30
+                                      ? 'badge-success text-white'
+                                      : (prod.profitMargin ?? 0) >= 15
+                                      ? 'badge-warning text-white'
+                                      : 'badge-error text-white'
+                                  }`}
+                                >
+                                  {Number(prod.profitMargin ?? 0).toFixed(1)}%
+                                </span>
+                              </td>
+                            </>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -339,7 +352,7 @@ export const SellerRadiographyModal: React.FC<Props> = ({
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2 mt-2">
+                          <div className={`grid ${showProfitMetrics ? 'grid-cols-2' : 'grid-cols-1'} gap-2 mt-2`}>
                             <div className="p-2 rounded-xl bg-base-200/50">
                               <span className="text-[10px] text-base-content/50 uppercase font-bold block">
                                 Ventas
@@ -349,14 +362,16 @@ export const SellerRadiographyModal: React.FC<Props> = ({
                               </span>
                             </div>
 
-                            <div className="p-2 rounded-xl bg-base-200/50">
-                              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase font-bold block">
-                                Ganancia
-                              </span>
-                              <span className="text-xs sm:text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 block truncate">
-                                {formatMoney(b.netProfit)}
-                              </span>
-                            </div>
+                            {showProfitMetrics && (
+                              <div className="p-2 rounded-xl bg-base-200/50">
+                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase font-bold block">
+                                  Ganancia
+                                </span>
+                                <span className="text-xs sm:text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 block truncate">
+                                  {formatMoney(b.netProfit)}
+                                </span>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -366,17 +381,19 @@ export const SellerRadiographyModal: React.FC<Props> = ({
                             {b.transactionsCount} ventas
                           </span>
 
-                          <span
-                            className={`badge badge-xs text-[10px] font-bold ${
-                              b.profitMargin >= 30
-                                ? 'badge-success text-white'
-                                : b.profitMargin >= 15
-                                ? 'badge-warning text-white'
-                                : 'badge-error text-white'
-                            }`}
-                          >
-                            {Number(b.profitMargin).toFixed(1)}% Margen
-                          </span>
+                          {showProfitMetrics && b.profitMargin !== null && (
+                            <span
+                              className={`badge badge-xs text-[10px] font-bold ${
+                                b.profitMargin >= 30
+                                  ? 'badge-success text-white'
+                                  : b.profitMargin >= 15
+                                  ? 'badge-warning text-white'
+                                  : 'badge-error text-white'
+                              }`}
+                            >
+                              {Number(b.profitMargin).toFixed(1)}% Margen
+                            </span>
+                          )}
                         </div>
                       </div>
                     ))}

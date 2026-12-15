@@ -8,6 +8,7 @@ import { hardwareService } from '../../pos/services/hardwareService';
 import { HwPrintJobStatusCode, type HwPrintJobResponse, type HwDeviceResponse } from '../../pos/types/hardware';
 import type { LabelContent, LabelPreview, LabelPrintOptions } from '../../pos/types/labels';
 import { getLabelQuantityError } from '../../pos/utils/labelRolls';
+import { canTriggerLabelPrint, isTerminalPrintJobStatus } from '../../pos/utils/labelPrintState';
 
 export const useProductLabelPrinting = (productId: string) => {
   const profile = useAuthStore(state => state.userProfile);
@@ -36,6 +37,7 @@ export const useProductLabelPrinting = (productId: string) => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [shakeKey, setShakeKey] = useState(0);
   const submitLock = useRef(false);
+  const printedPreviewIds = useRef<Set<string>>(new Set());
   const currentVariantId = variantOptions.some(option => String(option.value) === variantId) ? variantId : String(variantOptions[0]?.value || '');
   const currentDeviceId = printerOptions.some(option => String(option.value) === deviceId) ? deviceId : String(printerOptions[0]?.value || '');
   const currentDevice = device?.id === currentDeviceId ? device : null;
@@ -43,7 +45,28 @@ export const useProductLabelPrinting = (productId: string) => {
     ? currentDevice.loadedRollSizeId : null;
   const preferredRollId = rollSelection?.deviceId === currentDeviceId ? rollSelection.value : calibratedRollId;
   const currentRollId = rollOptions.some(option => String(option.value) === preferredRollId) ? String(preferredRollId) : String(rollOptions[0]?.value || '');
-  const setRollSizeId = (value: string) => { setRollSelection({ deviceId: currentDeviceId, value }); setQuantitySelection(null); };
+
+  const clearJobState = () => {
+    setJob(null);
+    setError('');
+  };
+
+  const handleSetVariantId = (value: string) => {
+    clearJobState();
+    setVariantId(value);
+  };
+
+  const setRollSizeId = (value: string) => {
+    clearJobState();
+    setRollSelection({ deviceId: currentDeviceId, value });
+    setQuantitySelection(null);
+  };
+
+  const handleSetDeviceId = (value: string) => {
+    clearJobState();
+    setDeviceId(value);
+  };
+
   const currentContent = content?.variantId === currentVariantId ? content : null;
   const optionsKey = JSON.stringify([currentVariantId, currentRollId, refreshKey]);
   const printOptions = optionsResult?.key === optionsKey ? optionsResult.data : null;
@@ -54,7 +77,22 @@ export const useProductLabelPrinting = (productId: string) => {
   const preview = previewResult?.key === selectionKey ? previewResult.data : null;
   const columns = preview?.columns ?? 1;
   const quantity = quantitySelection?.rollId === currentRollId ? quantitySelection.value : String(columns);
-  const setQuantity = (value: string) => setQuantitySelection({ rollId: currentRollId, value });
+  const setQuantity = (value: string) => {
+    clearJobState();
+    setQuantitySelection({ rollId: currentRollId, value });
+  };
+  const handleSetIncludeLogo = (value: boolean) => {
+    clearJobState();
+    setIncludeLogo(value);
+  };
+  const handleSetIncludePrice = (value: boolean) => {
+    clearJobState();
+    setIncludePrice(value);
+  };
+  const handleSetIncludeName = (value: boolean) => {
+    clearJobState();
+    setIncludeName(value);
+  };
 
   useEffect(() => {
     if (!currentDeviceId) return;
@@ -104,7 +142,7 @@ export const useProductLabelPrinting = (productId: string) => {
   }, [currentContent, currentRollId, currentVariantId, includeLogo, includePrice, includeName, selectionKey, isLoadingLookups, printOptions]);
 
   useEffect(() => {
-    if (!job || [HwPrintJobStatusCode.COMPLETED, HwPrintJobStatusCode.FAILED, HwPrintJobStatusCode.CANCELLED].some(status => status === Number(job.status))) return;
+    if (!job || isTerminalPrintJobStatus(Number(job.status))) return;
     let stopped = false;
     const timer = window.setInterval(() => {
       hardwareService.getPrintJobById(job.id).then(updated => { if (!stopped) setJob(updated); })
@@ -127,11 +165,37 @@ export const useProductLabelPrinting = (productId: string) => {
   };
   const quantityError = preview ? getLabelQuantityError(quantity, columns) : undefined;
   const quantityValid = preview !== null && quantityError === undefined;
+  const canPrint = canTriggerLabelPrint({
+    isSubmitting,
+    hasPreview: preview !== null,
+    isPreviewLoading,
+    quantityValid,
+    hasDevice: Boolean(currentDeviceId),
+    printerReady,
+    rollReady,
+    activeJobStatus: job ? Number(job.status) : null,
+  });
+
   const print = async () => {
     if (submitLock.current) return;
     if (!quantityValid || !preview || !currentDeviceId || !printerReady || !rollReady) { setShakeKey(value => value + 1); setError(quantityError || rollMessage || 'Seleccione rollo e impresora y revise la previsualización.'); return; }
     submitLock.current = true; setIsSubmitting(true); setError('');
-    try { setJob(await labelService.print(preview.previewId, currentDeviceId, Number(quantity))); }
+    try {
+      let previewToPrint = preview;
+      if (printedPreviewIds.current.has(previewToPrint.previewId)) {
+        previewToPrint = await labelService.preview({
+          variantId: currentVariantId,
+          rollSizeId: currentRollId,
+          includeLogo,
+          includePrice,
+          includeName,
+        });
+        setPreviewResult({ key: selectionKey, data: previewToPrint });
+      }
+      const createdJob = await labelService.print(previewToPrint.previewId, currentDeviceId, Number(quantity));
+      printedPreviewIds.current.add(previewToPrint.previewId);
+      setJob(createdJob);
+    }
     catch (error: unknown) { setError(getLabelError(error, 'No se pudo enviar la impresión.')); }
     finally { submitLock.current = false; setIsSubmitting(false); }
   };
@@ -139,13 +203,13 @@ export const useProductLabelPrinting = (productId: string) => {
   return {
     variantOptions, rollOptions, printerOptions, isLoadingLookups,
     variantId: currentVariantId, rollSizeId: currentRollId, deviceId: currentDeviceId,
-    setVariantId, setRollSizeId, setDeviceId, quantity, setQuantity, quantityValid, quantityError, columns,
+    setVariantId: handleSetVariantId, setRollSizeId, setDeviceId: handleSetDeviceId, quantity, setQuantity, quantityValid, quantityError, columns,
     maximumQuantity: Math.floor(1000 / columns) * columns,
     rowCount: quantityValid ? Number(quantity) / columns : null,
-    includeLogo, setIncludeLogo, includePrice, setIncludePrice, includeName, setIncludeName,
-    content: currentContent, printOptions, device: currentDevice, printerReady, preview, isPreviewLoading, isSubmitting, job, shakeKey,
+    includeLogo, setIncludeLogo: handleSetIncludeLogo, includePrice, setIncludePrice: handleSetIncludePrice, includeName, setIncludeName: handleSetIncludeName,
+    content: currentContent, printOptions, device: currentDevice, printerReady, preview, isPreviewLoading, isSubmitting, canPrint, job, shakeKey,
     error: lookupError ? getLabelError(lookupError, 'No se pudieron cargar los tamaños o las impresoras.') : error,
     rollReady, rollMessage, updateDevice: setDevice, reloadDevice,
-    print, refreshPreview: () => { setPreviewResult(null); setRefreshKey(value => value + 1); void reloadLookups(); },
+    print, refreshPreview: () => { clearJobState(); setPreviewResult(null); setRefreshKey(value => value + 1); void reloadLookups(); },
   };
 };

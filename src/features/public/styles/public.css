@@ -14,3 +14,19 @@
 .public-step-content[data-direction=back]{animation-name:public-step-back}
 @keyframes public-step-back{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
 .public-site[data-public-theme=dark] .public-form-error,.public-site[data-public-theme=dark] .form-control .text-error{color:#ffaca0!important}
+
+/* Los selectores de registro comparten altura, tipografía y colores con los inputs. */
+.public-site .public-registration-form .form-control input.input:not(.checkbox):not(.radio):not(.toggle):not(.range),
+.public-registration-form .form-control select.select,
+.public-registration-form .icon-select-trigger {
+  height:58px!important;min-height:58px!important;background:var(--pub-surface)!important;
+  color:var(--pub-ink)!important;border:1px solid var(--pub-line)!important;border-radius:9px!important;
+  box-shadow:none!important;font-size:16px!important;font-weight:400;line-height:normal!important;
+  padding-block:15px!important;outline:none!important;
+}
+.public-registration-form .form-control select.select,.public-registration-form .icon-select-trigger {padding-inline:16px!important;}
+.public-registration-form .icon-select-trigger { background-image:none!important; }
+.public-registration-form .form-control select.select:focus,
+.public-registration-form .icon-select-trigger:focus-visible {border-color:#86a96b!important;box-shadow:0 0 0 3px #86a96b20!important;}
+.public-registration-form .icon-select-menu {background:var(--pub-surface);color:var(--pub-ink);border-color:var(--pub-line);}
+.public-registration-form .icon-select-option.bg-base-200 {background:var(--pub-tint);}

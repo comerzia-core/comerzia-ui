@@ -294,19 +294,27 @@ export const CreateFullProductModal = ({ isOpen, onClose, onSuccess, initialCate
         return {
           ...v,
           imageUrl: finalImageUrl || undefined,
-          prices: v.prices.map(p => ({
-            ...p,
-            salePrice: Number(p.salePrice) || 0,
-            discountPrice: Number(p.discountPrice) || 0
-          })).filter(p => p.salePrice > 0)
+          prices: v.prices.map(p => {
+            const rawDiscount = (p.discountPrice as unknown) !== '' && p.discountPrice != null
+              ? Number(p.discountPrice)
+              : null;
+            const normalizedDiscount = rawDiscount != null && !isNaN(rawDiscount) && rawDiscount > 0
+              ? rawDiscount
+              : null;
+            return {
+              ...p,
+              salePrice: Number(p.salePrice) || 0,
+              discountPrice: normalizedDiscount
+            };
+          }).filter(p => p.salePrice > 0)
         };
       }));
 
       // Price validations
       for (const v of processedVariants) {
         for (const p of v.prices) {
-          if (p.discountPrice > p.salePrice) {
-            toastError(`El precio de descuento no puede ser mayor al de venta en: ${v.name}`);
+          if (p.discountPrice != null && p.discountPrice >= p.salePrice) {
+            toastError(`El precio de descuento debe ser menor al precio de venta en: ${v.name}`);
             setIsSubmitting(false);
             return;
           }
@@ -699,7 +707,7 @@ export const CreateFullProductModal = ({ isOpen, onClose, onSuccess, initialCate
                                   <ComerziaInput
                                     type="number"
                                     placeholder="Descuento"
-                                    value={price.discountPrice}
+                                    value={price.discountPrice ?? ''}
                                     onChange={(e) => updatePrice(vIdx, pIdx, 'discountPrice', e.target.value.replace(/^0+(?=\d)/, ''))}
                                     className="h-10 text-sm pr-8 border-secondary/50 focus:border-secondary"
                                   />
