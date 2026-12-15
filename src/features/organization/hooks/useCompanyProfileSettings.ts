@@ -31,13 +31,16 @@ export function useCompanyProfileSettings() {
     companyQrUrl: null,
     currencyCode: '',
     timezone: '',
+    countryCode: '',
+    phoneNumber: '',
     taxName: '',
     taxPercentage: 0,
     ticketFooterText: '',
     defaultMinStock: 0,
     defaultIdealStock: 0,
     saleCustomerRegistrationEnabled: true,
-    receiptPrintingEnabled: true
+    receiptPrintingEnabled: true,
+    inventoryTrackingEnabled: true
   });
 
   const loadProfile = async () => {
@@ -58,13 +61,16 @@ export function useCompanyProfileSettings() {
         companyQrUrl: data.companyQrUrl,
         currencyCode: data.currencyCode,
         timezone: data.timezone,
+        countryCode: data.countryCode,
+        phoneNumber: data.phoneNumber ?? '',
         taxName: data.taxName || '',
         taxPercentage: data.taxPercentage || 0,
         ticketFooterText: data.ticketFooterText || '',
         defaultMinStock: data.defaultMinStock ?? 0,
         defaultIdealStock: data.defaultIdealStock ?? 0,
         saleCustomerRegistrationEnabled: data.saleCustomerRegistrationEnabled ?? true,
-        receiptPrintingEnabled: data.receiptPrintingEnabled ?? true
+        receiptPrintingEnabled: data.receiptPrintingEnabled ?? true,
+        inventoryTrackingEnabled: data.inventoryTrackingEnabled ?? true
       });
     } catch (error) {
       console.error('Error loading company profile:', error);
@@ -206,15 +212,19 @@ export function useCompanyProfileSettings() {
         loadProfile(),
         useAuthStore.getState().fetchUserProfile()
       ]);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error updating settings:', error);
-      showToast('Ocurrió un error al actualizar la configuración', 'error');
+      const apiMessage =
+        typeof error === 'object' && error !== null && 'response' in error
+          ? (error as { response?: { data?: { message?: string } } }).response?.data?.message
+          : undefined;
+      showToast(apiMessage || 'Ocurrió un error al actualizar la configuración', 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
   return { profileData, isLoading, isSaving, companyLogo, setCompanyLogo, ticketLogo, setTicketLogo,
-    companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, handleSaveSettings,
+    companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, validateForm, handleSaveSettings,
     tab, setTab, canManageSettings };
 }

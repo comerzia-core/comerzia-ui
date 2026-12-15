@@ -7,11 +7,11 @@ export interface SubscriptionAccess {
 }
 export interface SubscriptionPayment {
   id: string; companyName: string; planName: string; planTypeCode: number; months: number; amount: number; currency: string;
-  reference: string; receiptUrl: string | null; statusCode: number; statusLabel: string; requestedAt: string; reviewedAt: string | null; message: string | null; pending: boolean;
+  reference: string; receiptUrl: string | null; statusCode: number; statusLabel: string; requestedAt: string; reviewedAt: string | null; message: string | null; pending: boolean; quotedQrUrl?: string | null; quotedReceiverName?: string | null;
 }
 export interface SubscriptionQuote {
   planTypeCode: number; planName: string; months: number; monthlyPrice: number; amount: number; currency: string;
-  receiverName: string; qrUrl: string; instructions: string | null; validityRule: string;
+  receiverName: string; qrUrl: string; instructions: string | null; validityRule: string; fingerprint: string;
 }
 export interface BillingSettings { bankName?: string | null; accountNumber?: string | null; receiverName: string; qrUrl: string | null; instructions: string | null; currency: string; }
 export interface FinanceSummary { collectedThisMonth: number; totalCollected: number; mrr: number; arr: number; pendingReviews: number; currency: string; }

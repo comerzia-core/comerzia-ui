@@ -15,7 +15,8 @@ export interface SalesProductResponse {
   sku: string;
   name: string;
   nameVariant: string;
-  availableStock: number;
+  availableStock: number | null;
+  stockTracked?: boolean;
   activePrices: ActivePriceResponse[];
   imageUrl?: string | null;
 }
@@ -35,7 +36,8 @@ export interface SalesCatalogItem {
   variantName: string;
   sku: string;
   barCode?: string;
-  stock: number;
+  stock: number | null;
+  stockTracked?: boolean;
   priceTypeId: string;
   priceTypeName: string;
   salePrice: number;
@@ -60,6 +62,15 @@ export interface CreateSaleRequest {
   notes?: string;
 }
 
+export interface DirectCheckoutRequest {
+  branchId?: string | null;
+  customerId?: string | null;
+  shiftId: string;
+  expectedTotalAmount: number;
+  details: SaleDetailRequest[];
+  payments: { paymentType: number; amount: number }[];
+}
+
 export interface UpdateSaleRequest {
   expectedTotalAmount: number;
   details: SaleDetailRequest[];
@@ -72,7 +83,7 @@ export interface SaleDetailResponse {
   productVariantId: string; // ID Ofuscado de la variante
   productName: string;
   variantName?: string;
-  
+
   // Receipt Context
   measureUnitName?: string;
   equivalenceFactor?: number;
@@ -80,7 +91,7 @@ export interface SaleDetailResponse {
   receiptUnitPrice?: number;
   receiptSuggestedUnitPrice?: number;
   priceTypeId?: string;
-  
+
   // Physical & Return Context
   physicalQuantity?: number;
   returnedQuantity?: number;
@@ -115,7 +126,6 @@ export interface CustomerProfileResponse {
   fullName?: string;
   documentType: number;
   documentNumber: string;
-  documentExtension?: number;
   phoneNumber?: string;
   email?: string;
   address?: string;
@@ -238,7 +248,6 @@ export interface CreateCustomerRequest {
   businessName?: string;
   documentType?: number;
   documentNumber?: string;
-  documentExtension?: number;
   phoneNumber?: string;
   email?: string;
   address?: string;
@@ -253,7 +262,6 @@ export interface UpdateCustomerRequest {
   businessName?: string;
   documentType?: number;
   documentNumber?: string;
-  documentExtension?: number;
   phoneNumber?: string;
   email?: string;
   address?: string;

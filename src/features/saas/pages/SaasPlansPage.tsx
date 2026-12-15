@@ -1,5 +1,6 @@
+import { PlanPaymentOptionsModal } from '../components/PlanPaymentOptionsModal';
 import { useState } from 'react';
-import { Layers, Pencil } from 'lucide-react';
+import { Layers, Pencil, QrCode } from 'lucide-react';
 import { ComerziaResponsiveTable } from '../../../components/ui/ComerziaResponsiveTable';
 import { ComerziaContextMenu, ContextMenuItem } from '../../../components/ui/ComerziaContextMenu';
 import { ComerziaModal } from '../../../components/ui/ComerziaModal';
@@ -17,6 +18,8 @@ export function SaasPlansPage() {
   const roles = useAuthStore(state => state.userProfile?.roles);
   const editable = (roles?.includes('ROOT') || roles?.includes('SAAS_OWNER')) ?? false;
 
+  const [paymentPlan, setPaymentPlan] = useState<PlatformPlan | null>(null);
+  const canManageQr = useAuthStore(state => state.hasPermission('SYS_BILLING_SETTINGS_MANAGE'));
   const [form, setForm] = useState<PlatformPlan | null>(null);
   const [shake, setShake] = useState(0);
 
@@ -106,7 +109,10 @@ export function SaasPlansPage() {
             }}
           />
         )}
+        {editable && canManageQr && context.menu.item?.requiresExpiry && <ContextMenuItem icon={QrCode} label="Configurar QR por período" onClick={() => { setPaymentPlan(context.menu.item); context.close(); }} />}
       </ComerziaContextMenu>
+
+      {paymentPlan && <PlanPaymentOptionsModal code={paymentPlan.code} name={paymentPlan.name} onClose={() => setPaymentPlan(null)} />}
 
       {/* 4. MODAL DE EDICIÓN */}
       <ComerziaModal

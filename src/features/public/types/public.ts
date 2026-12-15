@@ -9,6 +9,7 @@ export interface PublicPlan {
   registrationAvailable: boolean;
 }
 export interface RegistrationOptions {
+  countries: import('../../generic/types/country').Country[];
   roles: string[];
   branchCode: string;
   cashRegisterCode: string;
@@ -23,5 +24,7 @@ export interface RegistrationForm {
   password: string;
   commercialName: string;
   branchName: string;
+  countryCode: string;
+  timezone: string;
 }
 export interface PublicApiError { code?: string; details?: { field: string; message: string }[] }

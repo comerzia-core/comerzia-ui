@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCountries } from '../../generic/hooks/useCountries';
+import { useEffect, useState } from 'react';
 import { usePlatformData } from './usePlatformData';
 import type { PlatformPlan } from '../types/platform';
 import { useLoadDictionaries } from '../../../hooks/useLoadDictionaries';
@@ -15,8 +16,8 @@ export interface CompanyOnboardingOptions {
 }
 
 const INITIAL_STATE: CreateCompanyRequest = {
-    company: { legalName: '', commercialName: '', slug: '', taxId: '' },
-    owner: { firstName: '', paternalSurname: '', maternalSurname: '', documentType: '', documentNumber: '', extension: '', email: '', phoneNumber: '' },
+    company: { legalName: '', commercialName: '', slug: '', taxId: '', countryCode: '', timezone: '' },
+    owner: { firstName: '', paternalSurname: '', maternalSurname: '', documentType: '', documentNumber: '', email: '', phoneNumber: '' },
     subscription: { planTypeCode: '', validUntil: '', extraBranches: 0, extraUsers: 0 }
 };
 
@@ -36,10 +37,15 @@ export function useCompanyOnboarding({ isOpen, onClose, onSuccess }: CompanyOnbo
 
     const { options, isLoading: isLoadingDicts } = useLoadDictionaries([
         DICTIONARIES.DOCUMENT_TYPE,
-        DICTIONARIES.DOCUMENT_EXTENSION,
         DICTIONARIES.PLAN_TYPE
     ]);
 
+    const countries = useCountries(isOpen);
+    useEffect(() => {
+        if (!isOpen || formData.company.countryCode) return;
+        const available = countries.data?.filter(country => country.publicRegistrationEnabled) ?? [];
+        if (available.length === 1) setFormData(current => ({ ...current, company: { ...current.company, countryCode: available[0].code, timezone: available[0].defaultTimezone } }));
+    }, [isOpen, formData.company.countryCode, countries.data]);
     const catalog = usePlatformData<PlatformPlan[]>('/saas/plans', undefined, isOpen);
     const selectedPlan = catalog.data?.find(plan => plan.code === Number(formData.subscription.planTypeCode));
     const requiresExpiry = selectedPlan?.requiresExpiry ?? true;
@@ -49,6 +55,10 @@ export function useCompanyOnboarding({ isOpen, onClose, onSuccess }: CompanyOnbo
     // --- MANEJADORES DE ESTADO ---
     const updateCompany = (field: keyof typeof formData.company, value: string) => {
         setFormData(prev => ({ ...prev, company: { ...prev.company, [field]: value } }));
+        if (field === 'countryCode') {
+            const country = countries.data?.find(item => item.code === value);
+            setFormData(prev => ({ ...prev, company: { ...prev.company, timezone: country?.defaultTimezone ?? '' } }));
+        }
         // Limpiamos el error de este campo al escribir
         if (errors[field]) setErrors(prev => ({ ...prev, [field]: '' }));
     };
@@ -72,6 +82,7 @@ export function useCompanyOnboarding({ isOpen, onClose, onSuccess }: CompanyOnbo
 
         if (step === 1) {
 
+            if (!formData.company.countryCode || !formData.company.timezone) newErrors.countryCode = "Selecciona país y zona horaria";
             if (!formData.company.commercialName.trim()) newErrors.commercialName = "Campo requerido";
 
         }
@@ -133,7 +144,7 @@ export function useCompanyOnboarding({ isOpen, onClose, onSuccess }: CompanyOnbo
             const payload: CreateCompanyRequest = {
                 ...formData,
                 company: { ...formData.company, slug: formData.company.slug || null },
-                owner: { ...formData.owner, documentType: formData.owner.documentType ? Number(formData.owner.documentType) : null, extension: formData.owner.extension ? Number(formData.owner.extension) : null },
+                owner: { ...formData.owner, documentType: formData.owner.documentType ? Number(formData.owner.documentType) : null },
                 subscription: {
                     ...formData.subscription,
                     planTypeCode: Number(formData.subscription.planTypeCode),
@@ -165,6 +176,6 @@ export function useCompanyOnboarding({ isOpen, onClose, onSuccess }: CompanyOnbo
         onClose();
     };
 
-    return { step, formData, isSaving, errors, shakeKey, options, isLoadingDicts, catalog, requiresExpiry, steps,
+    return { countries, step, formData, isSaving, errors, shakeKey, options, isLoadingDicts, catalog, requiresExpiry, steps,
         updateCompany, updateOwner, updateSubscription, handleCommercialNameChange, handleNext, handlePrev, handleSubmit, handleClose };
 }

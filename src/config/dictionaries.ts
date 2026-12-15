@@ -12,7 +12,6 @@ export const DICTIONARIES = {
     SUBSCRIPTION_STATUS: 'subscription-status',
     PLAN_TYPE: 'plan-type',
     DOCUMENT_TYPE: 'document-type',
-    DOCUMENT_EXTENSION: 'document-extension',
     PAYMENT_FREQUENCY: 'payment-frequency',
     PAYMENT_TYPE: 'payment-type',
     MOVEMENT_TYPE: 'movement-type',

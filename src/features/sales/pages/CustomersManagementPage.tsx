@@ -114,7 +114,6 @@ export const CustomersManagementPage = () => {
     email: '',
     documentType: 101,
     documentNumber: '',
-    documentExtension: 201
   });
   const [shakeKey, setShakeKey] = useState(0);
 
@@ -311,7 +310,6 @@ export const CustomersManagementPage = () => {
       email: '',
       documentType: 101,
       documentNumber: '',
-      documentExtension: 201
     });
     setIsModalOpen(true);
   };
@@ -328,7 +326,6 @@ export const CustomersManagementPage = () => {
       email: customer.email || '',
       documentType: customer.documentType || 101,
       documentNumber: customer.documentNumber || '',
-      documentExtension: customer.documentExtension || 201
     });
     setIsModalOpen(true);
   };
@@ -379,7 +376,7 @@ export const CustomersManagementPage = () => {
       header: 'Identificación',
       render: (row) => (
         <span className="font-mono text-xs">
-          {row.documentNumber || '-'} 
+          {row.documentNumber || '-'}
         </span>
       )
     },
@@ -585,7 +582,7 @@ export const CustomersManagementPage = () => {
                       <p className="text-xs text-base-content/50 mt-1 font-mono">{selectedCustomer.documentNumber}</p>
                     )}
                   </div>
-                  <ComerziaButton 
+                  <ComerziaButton
                     variant="ghost"
                     label="Cerrar Ficha"
                     className="btn-xs text-base-content/60"

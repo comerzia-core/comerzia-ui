@@ -9,14 +9,15 @@ const field = (page, label) => {
 
 async function mockApi(page, configuration = {}) {
   const sent = [], saved = [], previews = [];
+  let jobStatus = configuration.pendingPrint ? 1142 : 1144;
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
     let body;
-    if (path.endsWith('/generic/dictionaries')) body = { 'hw-print-job-status': [{ code: 1144, label: 'Completado' }] };
+    if (path.endsWith('/generic/dictionaries')) body = { 'hw-print-job-status': [{ code: 1142, label: 'Enviado' }, { code: 1144, label: 'Completado' }] };
     else if (path.includes('/lookups/')) {
       const key = path.split('/').at(-1);
-      body = { content: key === 'label-roll-size' ? [{ value: 'three', label: 'Tres columnas' }, { value: 'two', label: 'Dos columnas' }, { value: 'small', label: '30×20 · Tres columnas' }, { value: 'tiny', label: '20×20 · Solo QR' }, { value: 'compact', label: '32×12 · QR compacto' }] : key === 'label-printer' && configuration.printers ? configuration.printers : [{ value: key === 'label-variant' ? 'variant' : 'printer', label: 'Unidad' }], totalPages: 1 };
-    } else if (path.includes('/content/')) body = { variantId: 'variant', productName: 'Producto', variantName: 'Unidad', barcode: '7003000100006', logoAvailable: true, priceAvailable: true, price: 12.5, priceMessage: null };
+      body = { content: key === 'label-roll-size' ? [{ value: 'three', label: 'Tres columnas' }, { value: 'two', label: 'Dos columnas' }, { value: 'small', label: '30×20 · Tres columnas' }, { value: 'tiny', label: '20×20 · Solo QR' }, { value: 'compact', label: '32×12 · QR compacto' }] : key === 'label-variant' && configuration.variants ? configuration.variants : key === 'label-printer' && configuration.printers ? configuration.printers : [{ value: key === 'label-variant' ? 'variant' : 'printer', label: 'Unidad' }], totalPages: 1 };
+    } else if (path.includes('/content/')) body = { variantId: path.split('/').at(-1), productName: 'Producto', variantName: 'Unidad', barcode: '7003000100006', logoAvailable: true, priceAvailable: true, price: 12.5, priceMessage: null };
     else if (path.endsWith('/options')) {
       const small = url.searchParams.get('rollSizeId') === 'small', tiny = url.searchParams.get('rollSizeId') === 'tiny';
       const compact = url.searchParams.get('rollSizeId') === 'compact';
@@ -27,17 +28,19 @@ async function mockApi(page, configuration = {}) {
       previews.push(request.postDataJSON());
       const columns = request.postDataJSON().rollSizeId === 'two' ? 2 : 3;
       const small = request.postDataJSON().rollSizeId === 'small';
-      body = { previewId: 'preview', imageDataUrl: small ? `data:image/png;base64,${fs.readFileSync(new URL('../../../comerzia/build/label-validation/label30x20-qr-3columns.png', import.meta.url)).toString('base64')}` : image, widthMm: small ? 30 : 31, heightMm: small ? 20 : 57, gapMm: 2, columns, columnGapMm: small ? 2 : 1.5, totalWidthMm: small ? 94 : columns === 3 ? 96 : 63.5, rotation: small ? 0 : 90, displayName: 'Unidad', expiresAt: '2099-01-01T00:00:00Z' };
+      body = { previewId: configuration.distinctPreviews ? `preview-${previews.length}` : 'preview', imageDataUrl: small ? `data:image/png;base64,${fs.readFileSync(new URL('../../../comerzia/build/label-validation/label30x20-qr-3columns.png', import.meta.url)).toString('base64')}` : image, widthMm: small ? 30 : 31, heightMm: small ? 20 : 57, gapMm: 2, columns, columnGapMm: small ? 2 : 1.5, totalWidthMm: small ? 94 : columns === 3 ? 96 : 63.5, rotation: small ? 0 : 90, displayName: 'Unidad', expiresAt: '2099-01-01T00:00:00Z' };
       if (request.postDataJSON().rollSizeId === 'compact') body = { ...body, imageDataUrl: `data:image/png;base64,${fs.readFileSync(new URL('../../../comerzia/build/label-validation/label32x12-qr-3columns.png', import.meta.url)).toString('base64')}`, widthMm: 32, heightMm: 12, columnGapMm: 2, totalWidthMm: 100, rotation: 0, displayName: '' };
     } else if (path.endsWith('/print')) {
-      sent.push(request.postDataJSON()); body = { id: 'job', status: 1144 };
+      sent.push(request.postDataJSON()); jobStatus = configuration.pendingPrint ? 1142 : 1144; body = { id: 'job', status: jobStatus };
+    } else if (path.includes('/print-jobs/')) {
+      body = { id: 'job', status: jobStatus };
     } else if (path.endsWith('/roll-sizes')) {
       if (request.method() === 'POST') { saved.push(request.postDataJSON()); body = { id: 'roll', ...request.postDataJSON() }; }
       else body = { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 };
     } else throw new Error(`Unexpected API request: ${request.method()} ${path}`);
     await route.fulfill({ json: body });
   });
-  return { sent, saved, previews };
+  return { sent, saved, previews, complete: () => { jobStatus = 1144; } };
 }
 
 test('small-roll QR offers optional details and follows backend restrictions when changing rolls', async ({ page }) => {
@@ -80,8 +83,9 @@ test('compact QR follows backend caption policy, disables name and keeps optiona
   expect(sent).toEqual([{ previewId: 'preview', deviceId: 'printer', quantity: 3 }]);
 });
 
-test('default quantity matches columns, partial rows are blocked, six labels are sent once', async ({ page }) => {
-  const { sent } = await mockApi(page);
+test('partial rows are blocked, active jobs prevent duplicates and changing variant permits another print', async ({ page }) => {
+  const { sent, previews, complete } = await mockApi(page, { pendingPrint: true, distinctPreviews: true,
+    variants: [{ value: 'variant', label: 'Primera variante' }, { value: 'second', label: 'Segunda variante' }] });
   await page.goto('/tests/labels/index.html');
   const quantity = field(page, 'Cantidad total de etiquetas'), print = page.getByRole('button', { name: 'Imprimir', exact: true });
   await expect(quantity).toHaveValue('3'); await expect(quantity).toHaveAttribute('step', '3');
@@ -89,9 +93,22 @@ test('default quantity matches columns, partial rows are blocked, six labels are
   await expect(print).toBeEnabled();
   await quantity.fill('4'); await expect(print).toBeDisabled(); await expect(page.getByText('Ingrese un múltiplo de 3 entre 3 y 999 etiquetas.')).toBeVisible();
   await quantity.fill('6'); await expect(page.getByText('Múltiplos de 3 · 2 filas', { exact: false })).toBeVisible();
-  await print.click(); await expect(page.getByText('Impresión: Completado')).toBeVisible();
-  expect(sent).toEqual([{ previewId: 'preview', deviceId: 'printer', quantity: 6 }]);
+  await print.click();
+  await expect(page.getByText('Impresión: Enviado')).toBeVisible();
   await expect(print).toBeDisabled();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ deviceId: 'printer', quantity: 6 });
+  complete();
+  await expect(page.getByText('Impresión: Completado')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await page.getByRole('combobox').first().selectOption('second');
+  await expect.poll(() => previews.at(-1)?.variantId).toBe('second');
+  await expect(print).toBeEnabled();
+  await print.click(); await expect(page.getByText('Impresión: Enviado')).toBeVisible();
+  await expect(print).toBeDisabled();
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toMatchObject({ deviceId: 'printer', quantity: 6 });
+  expect(sent[1].previewId).not.toBe(sent[0].previewId);
 });
 
 test('changing roll updates minimum, step, maximum and quantity to complete rows', async ({ page }) => {
@@ -131,7 +148,7 @@ test('uses the selected printer confirmed roll and preserves manual selection th
   await expect(printer).toHaveValue('default'); await expect(roll).toHaveValue('small');
   await roll.selectOption('compact'); await page.clock.fastForward(21000);
   await expect(roll).toHaveValue('compact');
-  await expect(page.getByText('El rollo no coincide con el instalado.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Calibrar', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeDisabled();
   await printer.selectOption('oldest'); await expect(roll).toHaveValue('two');
 });

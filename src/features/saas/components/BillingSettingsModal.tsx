@@ -22,7 +22,7 @@ export function BillingSettingsModal({ value, onClose }: { value: BillingSetting
       <ComerziaInput label="Indicaciones de pago" maxLength={500} value={instructions} onChange={event => setInstructions(event.target.value)} />
       <ComerziaInput type="file" label="Nuevo QR" accept="image/png,image/jpeg" onChange={event => setQr(event.target.files?.[0] ?? null)} />
       {value.qrUrl && <img src={value.qrUrl} alt="QR actual de Comerzia" className="w-full max-h-56 object-contain" />}
-      <p className="text-xs text-base-content/60">Moneda de cobro: {value.currency}. Este QR se comparte con los tenants al pagar.</p>
+      <p className="text-xs text-base-content/60">Moneda de cobro: {value.currency}. Este QR inicializa los planes y períodos que aún no tienen uno. Administra los QR existentes desde Planes.</p>
     </div>
   </ComerziaModal>;
 }

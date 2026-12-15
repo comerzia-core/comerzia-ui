@@ -2,7 +2,7 @@ export interface Page<T> { content: T[]; number: number; size: number; totalPage
 export interface Facet { id: string; name: string; parentId: string | null }
 export interface Catalog {
   slug: string; canonicalSlug: string; title: string; description: string; template: 'STUDIO' | 'BOUTIQUE' | 'MENU';
-  theme: 'light' | 'dark'; whatsapp: string; currency: string; logoUrl: string | null; paymentQrUrl: string | null;
+  theme: 'light' | 'dark'; whatsapp: string; currency: string; locale?: string; logoUrl: string | null; paymentQrUrl: string | null;
   facets: { categories: Facet[]; segments: Facet[]; brands: Facet[] };
 }
 export interface ProductCard { id: string; name: string; brand: string; imageUrl: string | null; fromPrice: number; variantCount: number }

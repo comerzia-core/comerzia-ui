@@ -8,7 +8,7 @@ export function useSaasStaffEditor(id: string | null, onClose: () => void) {
   const [shake, setShake] = useState(0);
   const source = detail.data;
   const form: SaasStaffForm = draft ?? { person: { firstName: source?.person.firstName ?? '', paternalSurname: source?.person.paternalSurname ?? '', maternalSurname: source?.person.maternalSurname ?? '',
-    email: source?.person.email ?? '', phoneNumber: source?.person.phoneNumber ?? '', documentNumber: source?.person.documentNumber ?? '', documentType: source?.person.documentType ?? null, extension: source?.person.extension ?? null },
+    email: source?.person.email ?? '', phoneNumber: source?.person.phoneNumber ?? '', documentNumber: source?.person.documentNumber ?? '', documentType: source?.person.documentType ?? null },
     jobTitle: source?.jobTitle ?? '', address: source?.address ?? '', employmentStartDate: source?.employmentStartDate ?? '', employmentEndDate: source?.employmentEndDate ?? '', baseSalary: source?.baseSalary?.toString() ?? '', paymentFrequency: source?.paymentFrequency?.toString() ?? '', active: source?.active ?? true };
   const update = <K extends keyof SaasStaffForm>(key: K, value: SaasStaffForm[K]) => setDraft({ ...form, [key]: value });
   const person = <K extends keyof StaffPerson>(key: K, value: StaffPerson[K]) => update('person', { ...form.person, [key]: value });

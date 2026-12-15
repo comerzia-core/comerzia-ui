@@ -2,7 +2,7 @@ import { isTransientRefreshFailure } from '../../realtime/utils/refreshErrors';
 import { useRealtimeRefresh } from '../../realtime/hooks/useRealtimeRefresh';
 // src/features/dashboard/pages/DashboardPage.tsx
 import { useState, useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { dashboardService } from '../services/dashboardService';
 import { branchService } from '../../organization/services/branchService';
 import type { TenantActiveBranchResponse } from '../../organization/types/branch';
@@ -71,8 +71,10 @@ export const DashboardPage = () => {
 
   // 2. Permisos y configuración de moneda
   const currencyCode = userProfile?.companySettings?.currencyCode || 'USD';
+  const inventoryTrackingAllowedByPlan = userProfile?.companySettings?.inventoryTrackingAllowedByPlan ?? true;
+  const inventoryTrackingEnabled = inventoryTrackingAllowedByPlan && (userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
   const hasSummaryRead = hasPermission('COM_DASHBOARD_READ_SUMMARY');
-  const hasFinancialPermission = hasPermission('COM_DASHBOARD_FINANCIAL_READ');
+  const hasFinancialPermission = hasPermission('COM_DASHBOARD_FINANCIAL_READ') && inventoryTrackingEnabled;
   const hasGlobalBranchPermission = hasPermission('COM_DASHBOARD_GLOBAL_READ');
   const canReadBranches = hasPermission('ORG_BRANCHES_ACTIVE_READ');
   const hasDashboardRead = hasPermission('COM_DASHBOARD_READ');
@@ -417,8 +419,32 @@ export const DashboardPage = () => {
             </div>
           ) : (
             <>
+              {/* CTA de upgrade en plan Free cuando el usuario tiene permiso financiero */}
+              {!inventoryTrackingAllowedByPlan && hasPermission('COM_DASHBOARD_FINANCIAL_READ') && (
+                <div className="alert text-xs rounded-2xl border border-primary/20 bg-primary/5 text-base-content flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Lock size={16} className="text-primary shrink-0 mt-0.5" />
+                    <span>
+                      Tu plan <strong>Free</strong> muestra estadísticas de ventas y demanda en modo <strong>Sin Stock</strong>. Mejora al plan <strong>Inicial</strong> para habilitar control de existencias, costo base y dashboards de ganancia neta y márgenes.
+                    </span>
+                  </div>
+                  <Link to="/organization/subscription" className="btn btn-xs btn-primary shrink-0">
+                    Mejorar a Inicial
+                  </Link>
+                </div>
+              )}
+
+              {/* Aviso de período mixto cuando hay ventas históricas registradas sin stock */}
+              {hasFinancialPermission && summaryData?.kpis.hasUntrackedSales && (
+                <div className="alert alert-info text-xs rounded-2xl border border-info/20 bg-info/10 text-base-content">
+                  <span>
+                    Este período incluye ventas registradas en modo <strong>Sin Stock</strong> ({formatMoney(summaryData.kpis.untrackedSalesAmount)}). Dichas ventas suman en Ventas Brutas, pero se excluyen del cálculo de Ganancia Neta y Margen %.
+                  </span>
+                </div>
+              )}
+
               {/* Tarjetas KPI Superiores */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className={`grid grid-cols-2 ${inventoryTrackingEnabled ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-3 sm:gap-4`}>
                 {/* KPI 1: Ventas Totales (Brutas) */}
                 <div className="card bg-base-100 p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
                   <div>
@@ -441,7 +467,8 @@ export const DashboardPage = () => {
                   </span>
                 </div>
 
-                {/* KPI 2: Ganancia Neta */}
+                {/* KPI 2: Ganancia Neta (Oculta en Modo Sin Stock) */}
+                {inventoryTrackingEnabled && (
                 <div className="card bg-base-100 p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-1">
@@ -473,9 +500,10 @@ export const DashboardPage = () => {
                     </div>
                   </div>
                   <span className="text-[11px] text-base-content/50 mt-1 block">
-                    Margen sobre ventas brutas
+                    Margen sobre ventas con stock
                   </span>
                 </div>
+                )}
 
                 {/* KPI 3: Total Descuentos */}
                 <div className="card bg-base-100 p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
@@ -534,7 +562,9 @@ export const DashboardPage = () => {
                         Curva de Tendencia de Ventas
                       </h3>
                       <p className="text-xs text-base-content/60">
-                        Evolución periódica de facturación y rentabilidad neta.
+                        {hasFinancialPermission
+                          ? 'Evolución periódica de facturación y rentabilidad neta.'
+                          : 'Evolución periódica de facturación bruta.'}
                       </p>
                     </div>
                   </div>

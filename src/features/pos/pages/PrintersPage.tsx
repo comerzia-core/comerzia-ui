@@ -31,22 +31,24 @@ export const PrintersPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { success: toastSuccess, error: toastError } = useToast();
   const { canAny } = usePermission();
-  const isOwner = useAuthStore(state => state.userProfile?.roles.includes('OWNER') ?? false);
-  const canViewRolls = isOwner && canAny([PERMISSIONS.HARDWARE.DEVICES_MANAGE]);
+  const canAccessHardware = useAuthStore(
+    state => Boolean(state.userProfile?.roles.includes('OWNER') || state.userProfile?.roles.includes('BRANCH_MANAGER'))
+  );
+  const canViewRolls = canAccessHardware && canAny([PERMISSIONS.HARDWARE.DEVICES_MANAGE]);
 
-  const canViewAgents = isOwner && canAny([
+  const canViewAgents = canAccessHardware && canAny([
     PERMISSIONS.HARDWARE.AGENTS_READ,
     PERMISSIONS.HARDWARE.AGENTS_MANAGE,
     PERMISSIONS.HARDWARE.PRINTERS_VIEW,
   ]);
 
-  const canViewDevices = isOwner && canAny([
+  const canViewDevices = canAccessHardware && canAny([
     PERMISSIONS.HARDWARE.DEVICES_READ,
     PERMISSIONS.HARDWARE.DEVICES_MANAGE,
     PERMISSIONS.HARDWARE.PRINTERS_VIEW,
   ]);
 
-  const canViewJobs = isOwner && canAny([
+  const canViewJobs = canAccessHardware && canAny([
     PERMISSIONS.HARDWARE.PRINT_JOBS_READ,
     PERMISSIONS.HARDWARE.PRINT_EXECUTE,
     PERMISSIONS.HARDWARE.PRINTERS_VIEW,

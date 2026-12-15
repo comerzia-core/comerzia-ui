@@ -32,6 +32,7 @@ export interface ProductResponse {
   variantName: string;
   status: boolean;
   brand: BrandResponse;
+  imageUrl?: string | null;
 }
 
 export interface ProductVariantResponse {
@@ -86,7 +87,7 @@ export interface SyncVariantPricesRequest {
 export interface CreateInitialPriceRequest {
   priceTypeId: string;
   salePrice: number;
-  discountPrice: number;
+  discountPrice?: number | null;
 }
 
 export interface CreateFullVariantRequest {
@@ -122,7 +123,7 @@ export interface ScannerPriceResponse {
   priceTypeName: string;
   equivalenceFactor: number;
   salePrice: number;
-  discountPrice: number;
+  discountPrice?: number | null;
 }
 
 export interface ScannerStockBranchResponse {
@@ -140,8 +141,9 @@ export interface ScannerVariantDetailResponse {
   barCode: string;
   imageUrl?: string;
   activePrices: ScannerPriceResponse[];
-  totalAvailableStock: number;
+  totalAvailableStock: number | null;
   stockByBranch: ScannerStockBranchResponse[];
+  stockTracked?: boolean;
 }
 
 export interface ScannerSiblingVariantResponse {
@@ -378,7 +380,7 @@ export interface PageSalePriceHistoryResponse {
 export interface ChangePriceRequest {
   priceTypeId: string;
   salePrice: number;
-  discountPrice?: number;
+  discountPrice?: number | null;
   variantId: string;
 }
 
@@ -553,13 +555,18 @@ export interface DemandChartsResponse {
   distributionType?: string;
   trendChart: DemandTrendItem[];
   bcgMatrix: DemandBcgItem[];
+  inventoryTrackingEnabled?: boolean;
 }
 
 export interface DemandMetricsResponse {
   globalVelocity: number;
-  averageDaysRemaining: number;
-  deadStockCapital: number;
-  turnoverRate: number;
+  averageDaysRemaining: number | null;
+  deadStockCapital: number | null;
+  turnoverRate: number | null;
+  inventoryTrackingEnabled?: boolean;
+  totalUnitsSold?: number;
+  totalSalesRevenue?: number;
+  activeSellingProducts?: number;
 }
 
 export type DemandRotationStatus = 'HIGH' | 'MEDIUM' | 'LOW' | 'DEAD';
@@ -575,12 +582,14 @@ export interface DemandReportResponse {
   categoryName?: string;
   segmentName?: string;
   brandName?: string;
-  currentStock: number;
+  currentStock: number | null;
+  unitsSold?: number;
+  totalSales?: number;
   dailyVelocity: number;
   daysRemaining: number | null;
   rotationStatus: DemandRotationStatus | string;
-  suggestedAction: DemandSuggestedAction | string;
-  marginPercentage?: number;
+  suggestedAction: DemandSuggestedAction | string | null;
+  marginPercentage?: number | null;
 }
 
 export interface PageDemandReportResponse {

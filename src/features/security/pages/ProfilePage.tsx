@@ -8,17 +8,17 @@ import { ComerziaButton } from '../../../components/ui/ComerziaButton';
 import { Palette } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { 
-  User, 
-  ShieldCheck, 
-  KeyRound, 
-  Eye, 
-  EyeOff, 
-  Building, 
-  MapPin, 
-  Phone, 
-  Mail, 
-  CheckCircle2, 
+import {
+  User,
+  ShieldCheck,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Building,
+  MapPin,
+  Phone,
+  Mail,
+  CheckCircle2,
   AlertCircle,
   FileText,
   Lock,
@@ -36,11 +36,11 @@ import { ComerziaSelect } from '../../../components/ui/ComerziaSelect';
 import { ComerziaSingleImageUploader, type SingleImageValue } from '../../../components/ui/ComerziaSingleImageUploader';
 import { BtnSave } from '../../../components/ui/CrudButtons';
 import { useAuthStore } from '../../../stores/useAuthStore';
-import { 
-  type MyProfileResponse, 
-  type UpdateMyProfileRequest, 
+import {
+  type MyProfileResponse,
+  type UpdateMyProfileRequest,
   type ChangeMyPasswordRequest,
-  PROFILE_ERROR_CODES 
+  PROFILE_ERROR_CODES
 } from '../types/profile';
 
 export const ProfilePage = () => {
@@ -49,7 +49,6 @@ export const ProfilePage = () => {
   // Diccionarios del sistema
   const { options, isLoading: isLoadingDicts } = useLoadDictionaries([
     DICTIONARIES.DOCUMENT_TYPE,
-    DICTIONARIES.DOCUMENT_EXTENSION
   ]);
 
   // Estados de carga y navegación de pestañas
@@ -79,7 +78,6 @@ export const ProfilePage = () => {
     phoneNumber: '',
     documentType: '' as string | number,
     documentNumber: '',
-    documentExtension: '' as string | number,
     address: ''
   });
   const [personalErrors, setPersonalErrors] = useState<Record<string, string>>({});
@@ -120,7 +118,6 @@ export const ProfilePage = () => {
         phoneNumber: data.phoneNumber || '',
         documentType: data.documentType?.code ? String(data.documentType.code) : '',
         documentNumber: data.documentNumber || '',
-        documentExtension: data.documentExtension?.code ? String(data.documentExtension.code) : '',
         address: data.address || ''
       });
     } catch (error) {
@@ -223,7 +220,6 @@ export const ProfilePage = () => {
         phoneNumber: personalForm.phoneNumber.trim() || undefined,
         documentType: personalForm.documentType ? Number(personalForm.documentType) : null,
         documentNumber: personalForm.documentNumber.trim() || undefined,
-        documentExtension: personalForm.documentExtension ? Number(personalForm.documentExtension) : null,
         address: personalForm.address.trim() || undefined,
         imageUrl: finalImageUrl
       };
@@ -239,11 +235,11 @@ export const ProfilePage = () => {
 
     } catch (error: unknown) {
       console.error('Error updating personal profile:', error);
-      const axiosError = error as { 
-        response?: { 
-          status?: number; 
-          data?: { code?: string; message?: string } 
-        } 
+      const axiosError = error as {
+        response?: {
+          status?: number;
+          data?: { code?: string; message?: string }
+        }
       };
       const status = axiosError.response?.status;
       const backendCode = axiosError.response?.data?.code?.toLowerCase();
@@ -253,8 +249,8 @@ export const ProfilePage = () => {
         setPersonalErrors(prev => ({ ...prev, email: 'El cambio de correo de acceso requiere un flujo de verificación segura.' }));
         addToast('El cambio de correo de acceso requiere verificación segura.', 'warning');
       } else if (
-        backendCode === PROFILE_ERROR_CODES.EMAIL_ALREADY_EXISTS || 
-        backendCode?.includes('email') || 
+        backendCode === PROFILE_ERROR_CODES.EMAIL_ALREADY_EXISTS ||
+        backendCode?.includes('email') ||
         rawMessage.includes('email')
       ) {
         setPersonalErrors(prev => ({ ...prev, email: 'El correo ya está en uso' }));
@@ -325,31 +321,31 @@ export const ProfilePage = () => {
       setPasswordErrors({});
     } catch (error: unknown) {
       console.error('Error changing password:', error);
-      const axiosError = error as { 
-        response?: { 
-          status?: number; 
-          data?: { code?: string; message?: string } 
-        } 
+      const axiosError = error as {
+        response?: {
+          status?: number;
+          data?: { code?: string; message?: string }
+        }
       };
       const status = axiosError.response?.status;
       const code = axiosError.response?.data?.code?.toLowerCase();
       const rawMessage = axiosError.response?.data?.message?.toLowerCase() || '';
 
       if (
-        code === PROFILE_ERROR_CODES.INVALID_CURRENT_PASSWORD || 
+        code === PROFILE_ERROR_CODES.INVALID_CURRENT_PASSWORD ||
         rawMessage.includes('current password')
       ) {
         setPasswordErrors(prev => ({ ...prev, currentPassword: 'Contraseña actual incorrecta' }));
         addToast('Contraseña actual incorrecta.', 'error');
       } else if (
-        code === PROFILE_ERROR_CODES.PASSWORD_MISMATCH || 
+        code === PROFILE_ERROR_CODES.PASSWORD_MISMATCH ||
         rawMessage.includes('match')
       ) {
         setPasswordErrors(prev => ({ ...prev, confirmPassword: 'Las contraseñas no coinciden' }));
         addToast('Las contraseñas no coinciden.', 'error');
       } else if (
-        code === PROFILE_ERROR_CODES.SAME_PASSWORD || 
-        rawMessage.includes('identical') || 
+        code === PROFILE_ERROR_CODES.SAME_PASSWORD ||
+        rawMessage.includes('identical') ||
         rawMessage.includes('same')
       ) {
         setPasswordErrors(prev => ({ ...prev, newPassword: 'No puede ser igual a la anterior' }));
@@ -388,7 +384,7 @@ export const ProfilePage = () => {
 
   return (
     <div className="space-y-6 animate-fade-in pb-12 max-w-7xl mx-auto px-1 sm:px-2">
-      
+
       {/* CABECERA DE LA PÁGINA */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-base-200 pb-4">
         <div>
@@ -403,18 +399,18 @@ export const ProfilePage = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
+
         {/* ============================================================== */}
         {/* TARJETA DE RESUMEN DE IDENTIDAD (STICKY EN PC)                 */}
         {/* ============================================================== */}
         <div className="lg:col-span-4 xl:col-span-4 lg:sticky lg:top-20 space-y-6">
           <div className="card bg-base-100 shadow-xs border border-base-200 overflow-hidden">
-            
+
             {/* BANNER DECORATIVO SUPERIOR */}
             <div className="h-16 bg-gradient-to-r from-primary/20 via-primary/10 to-base-200"></div>
 
             <div className="card-body p-5 -mt-10 pt-0 text-center sm:text-left">
-              
+
               {/* AVATAR + NOMBRE */}
               <div className="flex flex-col sm:flex-row items-center sm:items-end gap-3.5 mb-3">
                 <div className="avatar placeholder ring-4 ring-base-100 rounded-2xl shadow-sm bg-base-100 shrink-0">
@@ -470,8 +466,8 @@ export const ProfilePage = () => {
                     <Building className="w-4 h-4 text-primary shrink-0" />
                     <div className="min-w-0 flex-1 flex items-center justify-between gap-2 overflow-hidden">
                       <span className="text-xs text-base-content/60 shrink-0">Empresa:</span>
-                      <span 
-                        className="font-semibold text-xs text-base-content whitespace-nowrap truncate text-right" 
+                      <span
+                        className="font-semibold text-xs text-base-content whitespace-nowrap truncate text-right"
                         title={profile.companyName}
                       >
                         {profile.companyName}
@@ -486,8 +482,8 @@ export const ProfilePage = () => {
                     <MapPin className="w-4 h-4 text-primary shrink-0" />
                     <div className="min-w-0 flex-1 flex items-center justify-between gap-2 overflow-hidden">
                       <span className="text-xs text-base-content/60 shrink-0">Sucursal:</span>
-                      <span 
-                        className="font-semibold text-xs text-base-content whitespace-nowrap truncate text-right" 
+                      <span
+                        className="font-semibold text-xs text-base-content whitespace-nowrap truncate text-right"
                         title={profile.branchName}
                       >
                         {profile.branchName}
@@ -505,7 +501,7 @@ export const ProfilePage = () => {
         {/* CONTENEDOR DE PESTAÑAS (OPTIMIZADO PARA PC Y MOBILE)           */}
         {/* ============================================================== */}
         <div className="lg:col-span-8 xl:col-span-8 space-y-0">
-          
+
           {/* BARRA DE PESTAÑAS */}
           <div className="tabs tabs-boxed bg-base-200 p-1 rounded-t-2xl gap-1 font-semibold flex flex-wrap">
             <button
@@ -536,18 +532,18 @@ export const ProfilePage = () => {
 
           {/* CUERPO DEL TAB */}
           <div className="bg-base-100 rounded-b-2xl border border-t-0 border-base-200 p-4 sm:p-7 shadow-xs min-h-[500px]">
-            
+
             {/* ======================================================== */}
             {/* TAB 1: INFORMACIÓN PERSONAL                              */}
             {/* ======================================================== */}
             {activeTab === 'appearance' && <AppearancePreferences />}
             {activeTab === 'personal' && (
               <form onSubmit={handleSavePersonal} className="space-y-6">
-                
+
                 {/* SECCIÓN 1: FOTOGRAFÍA + NOMBRES (DISEÑO HORIZONTAL FLUIDO EN PC) */}
                 <div className="bg-base-200/30 p-4 sm:p-5 rounded-2xl border border-base-200">
                   <div className="flex flex-col lg:flex-row gap-6 items-start">
-                    
+
                     {/* UPLOADER DE FOTO COMPACTO */}
                     <div className="w-full lg:w-56 shrink-0">
                       <span className="text-xs font-bold text-base-content/70 uppercase tracking-wider block mb-2">
@@ -641,15 +637,7 @@ export const ProfilePage = () => {
                     </div>
 
                     <div className="sm:col-span-3">
-                      <ComerziaSelect
-                        label="Extensión"
-                        options={options[DICTIONARIES.DOCUMENT_EXTENSION] || []}
-                        value={personalForm.documentExtension}
-                        onChange={e => setPersonalForm({ ...personalForm, documentExtension: e.target.value })}
-                        isLoading={isLoadingDicts}
-                        enableDefaultOption
-                        placeholder="Ext..."
-                      />
+
                     </div>
                   </div>
                 </div>
@@ -732,12 +720,12 @@ export const ProfilePage = () => {
             {activeTab === 'security' && <BrowserSessionsPanel />}
             {activeTab === 'security' && profile?.hasPassword !== false && (
               <form onSubmit={handleChangePassword} className="space-y-6">
-                
+
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  
+
                   {/* COLUMNA IZQUIERDA EN PC: CAMPOS DE CONTRASEÑA */}
                   <div className="lg:col-span-7 space-y-4">
-                    
+
                     <div className="border-b border-base-200 pb-2 mb-2">
                       <h3 className="text-sm font-bold text-base-content flex items-center gap-1.5">
                         <Lock size={16} className="text-primary" />
@@ -839,7 +827,7 @@ export const ProfilePage = () => {
 
                   {/* COLUMNA DERECHA EN PC: PANEL DE ESTADO Y SEGURIDAD */}
                   <div className="lg:col-span-5 space-y-4">
-                    
+
                     <div className="card bg-base-200/40 border border-base-200 p-4 rounded-2xl space-y-3">
                       <h4 className="text-xs font-bold text-base-content uppercase tracking-wider flex items-center gap-1.5">
                         <Sparkles size={14} className="text-primary" />

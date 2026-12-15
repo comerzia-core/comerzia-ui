@@ -45,8 +45,10 @@ export const TeamPerformanceSummaryKpis: React.FC<Props> = ({
 
   if (!summary) return null;
 
+  const showProfitMetrics = summary.totalTeamNetProfit !== null && summary.overallProfitMargin !== null;
+
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+    <div className={`grid grid-cols-2 ${showProfitMetrics ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3 sm:gap-4`}>
       {/* KPI 1: Ventas Brutas y Netas del Equipo */}
       <div className="card bg-base-100 p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
         <div>
@@ -73,6 +75,7 @@ export const TeamPerformanceSummaryKpis: React.FC<Props> = ({
       </div>
 
       {/* KPI 2: Ganancia Real y Margen Comercial */}
+      {showProfitMetrics && (
       <div className="card bg-base-100 p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-1">
@@ -89,14 +92,14 @@ export const TeamPerformanceSummaryKpis: React.FC<Props> = ({
             </span>
             <span
               className={`badge badge-sm font-mono font-bold text-[10px] ${
-                summary.overallProfitMargin >= 30
+                (summary.overallProfitMargin ?? 0) >= 30
                   ? 'badge-success text-white'
-                  : summary.overallProfitMargin >= 15
+                  : (summary.overallProfitMargin ?? 0) >= 15
                   ? 'badge-warning text-white'
                   : 'badge-error text-white'
               }`}
             >
-              {Number(summary.overallProfitMargin).toFixed(1)}%
+              {Number(summary.overallProfitMargin ?? 0).toFixed(1)}%
             </span>
           </div>
         </div>
@@ -107,6 +110,7 @@ export const TeamPerformanceSummaryKpis: React.FC<Props> = ({
           </span>
         </div>
       </div>
+      )}
 
       {/* KPI 3: Descuentos Sacrificados */}
       <div className="card bg-base-100 p-4 rounded-2xl border border-base-200 shadow-xs flex flex-col justify-between">

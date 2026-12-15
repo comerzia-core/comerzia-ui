@@ -98,6 +98,7 @@ export interface ShiftSummaryResponse {
   id: string;
   cashName: string;
   branchName: string;
+  branchId?: string | null;
   openedAt: string;
   totalInflows: number;
   totalOutflows: number;

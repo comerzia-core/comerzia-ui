@@ -11,6 +11,8 @@ export interface DashboardKpisResponse {
   averageTicket: number;
   marginPercentage: number | null; // null si no tiene COM_DASHBOARD_FINANCIAL_READ
   totalUnitsSold: number;
+  hasUntrackedSales?: boolean;
+  untrackedSalesAmount?: number;
 }
 
 export interface DashboardTrendResponse {

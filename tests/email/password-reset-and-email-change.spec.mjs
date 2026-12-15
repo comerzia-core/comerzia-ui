@@ -1,3 +1,4 @@
+import { mockAnonymousSession } from '../fixtures/browserSession.mjs';
 import { test, expect } from '@playwright/test';
 
 const testToken = 'a'.repeat(64);
@@ -14,13 +15,7 @@ test.describe('Ciclo 04: Recuperación de Contraseña y Cambio Seguro de Email',
   });
 
   test.beforeEach(async ({ page }) => {
-    // Interceptar llamadas automáticas de sesión anónima de AuthStage
-    await page.route('**/api/auth/csrf', async route => {
-      await route.fulfill({ status: 200, json: { token: 'csrf-test' } });
-    });
-    await page.route('**/api/auth/refresh', async route => {
-      await route.fulfill({ status: 401, json: { code: 'session_expired' } });
-    });
+    await mockAnonymousSession(page);
   });
 
   test('login page contains working forgot password link', async ({ page }) => {

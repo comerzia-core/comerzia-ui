@@ -16,10 +16,13 @@ export interface TenantCompanyProfileResponse {
   slug: string;
   taxId: string;
   
+  locale: string;
   // Settings
   companyLogoUrl: string | null;
   currencyCode: string;
   timezone: string;
+  countryCode: string;
+  phoneNumber?: string | null;
   ticketLogoUrl: string | null;
   companyQrUrl: string | null;
   taxName: string;
@@ -29,6 +32,8 @@ export interface TenantCompanyProfileResponse {
   defaultIdealStock?: number | null;
   saleCustomerRegistrationEnabled?: boolean;
   receiptPrintingEnabled?: boolean;
+  inventoryTrackingEnabled?: boolean;
+  inventoryTrackingAllowedByPlan?: boolean;
 
   // Subscription
   currentSubscription: TenantSubscriptionResponse;
@@ -40,6 +45,8 @@ export interface UpdateCompanySettingsRequest {
   companyQrUrl: string | null;
   currencyCode: string;
   timezone: string;
+  countryCode: string;
+  phoneNumber?: string | null;
   taxName: string;
   taxPercentage: number;
   ticketFooterText: string;
@@ -47,4 +54,5 @@ export interface UpdateCompanySettingsRequest {
   defaultIdealStock?: number | null;
   saleCustomerRegistrationEnabled?: boolean;
   receiptPrintingEnabled?: boolean;
+  inventoryTrackingEnabled?: boolean;
 }

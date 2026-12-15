@@ -17,36 +17,29 @@ interface Props {
   saleId: string | null;
   saleNumber?: string | null;
   onSuccess: () => void;
+  selectionMode?: boolean;
+  onCustomerSelected?: (customer: CustomerProfileResponse) => void;
 }
 
-export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber, onSuccess }: Props) => {
+export const RegisterSaleCustomerModal = ({
+  isOpen,
+  onClose,
+  saleId,
+  saleNumber,
+  onSuccess,
+  selectionMode = false,
+  onCustomerSelected
+}: Props) => {
   const { options, isLoading: isLoadingDict } = useLoadDictionaries([
     DICTIONARIES.CUSTOMER_TYPE,
     DICTIONARIES.DOCUMENT_TYPE,
-    DICTIONARIES.DOCUMENT_EXTENSION
   ]);
 
   const customerTypeOptions = options[DICTIONARIES.CUSTOMER_TYPE] || [
     { value: '611', label: 'Persona Natural' },
     { value: '612', label: 'Empresa / Jurídico' }
   ];
-  const documentTypeOptions = options[DICTIONARIES.DOCUMENT_TYPE] || [
-    { value: '101', label: 'Cédula de Identidad (CI)' },
-    { value: '102', label: 'Pasaporte' },
-    { value: '103', label: 'NIT' },
-    { value: '104', label: 'Otro' }
-  ];
-  const documentExtOptions = options[DICTIONARIES.DOCUMENT_EXTENSION] || [
-    { value: '201', label: 'LP - La Paz' },
-    { value: '202', label: 'CB - Cochabamba' },
-    { value: '203', label: 'SC - Santa Cruz' },
-    { value: '204', label: 'OR - Oruro' },
-    { value: '205', label: 'PT - Potosí' },
-    { value: '206', label: 'TJ - Tarija' },
-    { value: '207', label: 'CH - Chuquisaca' },
-    { value: '208', label: 'BE - Beni' },
-    { value: '209', label: 'PD - Pando' }
-  ];
+  const documentTypeOptions = options[DICTIONARIES.DOCUMENT_TYPE] || [];
 
   // Search by Phone State
   const [searchPhone, setSearchPhone] = useState('');
@@ -60,7 +53,6 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
   const [maternalSurname, setMaternalSurname] = useState('');
   const [documentType, setDocumentType] = useState('101');
   const [documentNumber, setDocumentNumber] = useState('');
-  const [documentExtension, setDocumentExtension] = useState('201');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
 
@@ -83,7 +75,6 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
     setMaternalSurname('');
     setDocumentType('101');
     setDocumentNumber('');
-    setDocumentExtension('201');
     setPhoneNumber('');
     setEmail('');
     setShakeKey(0);
@@ -95,7 +86,7 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
     }
   }, [isOpen]);
 
-  if (!saleId) return null;
+  if (!selectionMode && !saleId) return null;
 
   // Buscar cliente existente por celular
   const handleSearchCustomerByPhone = async (e?: React.FormEvent) => {
@@ -118,7 +109,6 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
         setMaternalSurname(customer.maternalSurname || '');
         setDocumentType(customer.documentType ? String(customer.documentType) : '101');
         setDocumentNumber(customer.documentNumber || '');
-        setDocumentExtension(customer.documentExtension ? String(customer.documentExtension) : '201');
         setPhoneNumber(customer.phoneNumber ? handleNumericInput(customer.phoneNumber, 8) : phone);
         setEmail(customer.email || '');
         toastSuccess(`Cliente encontrado: ${customer.fullName || customer.firstName}`);
@@ -140,9 +130,17 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
     }
   };
 
-  // Enviar y vincular cliente a la venta
+  // Enviar y vincular cliente a la venta (o seleccionar antes del cobro directo)
   const handleSubmit = async () => {
     if (foundCustomer) {
+      if (selectionMode) {
+        onCustomerSelected?.(foundCustomer);
+        toastSuccess(`Cliente seleccionado: ${foundCustomer.fullName || foundCustomer.firstName}`);
+        onSuccess();
+        onClose();
+        return;
+      }
+      if (!saleId) return;
       setIsSubmitting(true);
       try {
         await salesService.assignCustomerToSale(saleId, foundCustomer.id);
@@ -173,21 +171,29 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
       return;
     }
 
+    const customerPayload = {
+      customerType: Number(customerType),
+      firstName: firstName.trim(),
+      paternalSurname: paternalSurname.trim() || undefined,
+      maternalSurname: maternalSurname.trim() || undefined,
+      documentType: documentType ? Number(documentType) : undefined,
+      documentNumber: documentNumber.trim() || undefined,
+      phoneNumber: phoneNumber.trim(),
+      email: email.trim() || undefined
+    };
+
     setIsSubmitting(true);
     try {
-      await salesService.createCustomerFromSale(saleId, {
-        customerType: Number(customerType),
-        firstName: firstName.trim(),
-        paternalSurname: paternalSurname.trim() || undefined,
-        maternalSurname: maternalSurname.trim() || undefined,
-        documentType: documentType ? Number(documentType) : undefined,
-        documentNumber: documentNumber.trim() || undefined,
-        documentExtension: documentExtension ? Number(documentExtension) : undefined,
-        phoneNumber: phoneNumber.trim(),
-        email: email.trim() || undefined
-      });
+      if (selectionMode) {
+        const created = await salesService.createCustomer(customerPayload);
+        onCustomerSelected?.(created);
+        toastSuccess("Cliente registrado y seleccionado para el cobro.");
+      } else {
+        if (!saleId) return;
+        await salesService.createCustomerFromSale(saleId, customerPayload);
+        toastSuccess("Cliente registrado y vinculado exitosamente a la venta.");
+      }
 
-      toastSuccess("Cliente registrado y vinculado exitosamente a la venta.");
       onSuccess();
       onClose();
     } catch (e: any) {
@@ -334,7 +340,7 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <ComerziaSelect
               label="Tipo de Documento"
               options={documentTypeOptions}
@@ -349,14 +355,7 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
               disabled={!!foundCustomer}
               onChange={(e) => setDocumentNumber(e.target.value)}
             />
-            <ComerziaSelect
-              label="Extensión (Si aplica)"
-              options={documentExtOptions}
-              isLoading={isLoadingDict}
-              value={documentExtension}
-              disabled={!!foundCustomer}
-              onChange={(e) => setDocumentExtension(e.target.value)}
-            />
+
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

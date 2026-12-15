@@ -23,7 +23,7 @@ export function SaasBillingSettingsPage() {
               Cuenta y QR oficial
             </h1>
             <p className="text-xs sm:text-sm text-base-content/70 mt-0.5 leading-relaxed">
-              Cuenta bancaria e imagen oficial de pago QR que se presentan en el checkout de renovación.
+              Cuenta bancaria y QR inicial para períodos sin configurar. Los QR de cobro se administran por plan y período desde Planes.
             </p>
           </div>
         </div>

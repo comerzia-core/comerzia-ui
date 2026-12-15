@@ -49,6 +49,9 @@ export const ReturnsPage = () => {
   const [searchParams] = useSearchParams();
 
   const { userProfile } = useAuthStore();
+  const inventoryTrackingEnabled =
+    (userProfile?.companySettings?.inventoryTrackingAllowedByPlan ?? true)
+    && (userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
   const { success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
 
   const { options: dictOptions } = useLoadDictionaries([
@@ -141,7 +144,9 @@ export const ReturnsPage = () => {
       } else if (statusCode === 603) {
         setStatusNotice({
           title: "Venta Cancelada",
-          message: "Esta venta fue CANCELADA antes de su pago. El inventario fue liberado previamente y no registra movimientos de caja.",
+          message: inventoryTrackingEnabled
+            ? "Esta venta fue CANCELADA antes de su pago. El inventario fue liberado previamente y no registra movimientos de caja."
+            : "Esta venta fue CANCELADA antes de su pago y no registra movimientos de caja.",
           type: "error"
         });
         setActiveSale(fullSale);
@@ -293,7 +298,9 @@ export const ReturnsPage = () => {
             Devoluciones de Venta
           </h1>
           <p className="text-xs sm:text-sm text-base-content/60 mt-0.5">
-            Reintegro de productos al inventario y gestión contable de reembolsos
+            {inventoryTrackingEnabled
+              ? 'Reintegro de productos al inventario y gestión contable de reembolsos'
+              : 'Registro de devoluciones de ventas y gestión contable de reembolsos'}
           </p>
         </div>
       </div>
@@ -804,7 +811,11 @@ export const ReturnsPage = () => {
 
                     <div className="flex items-start gap-2 p-2.5 bg-warning/10 rounded-xl text-[11px] text-warning-content border border-warning/20">
                       <AlertTriangle size={14} className="text-warning shrink-0 mt-0.5" />
-                      <span>Reintegra el stock al inventario y genera un egreso contable en caja.</span>
+                      <span>
+                        {inventoryTrackingEnabled
+                          ? 'Reintegra el stock al inventario y genera un egreso contable en caja.'
+                          : 'Registra la devolución y genera un egreso contable en caja.'}
+                      </span>
                     </div>
 
                     {quoteError && <p role="alert" className="text-xs text-error">{quoteError}</p>}
@@ -867,7 +878,15 @@ export const ReturnsPage = () => {
           </div>
 
           <p className="text-xs sm:text-sm text-base-content/70 leading-relaxed">
-            Se reintegrarán <strong>{refundBreakdown.totalReceiptItems} presentaciones</strong> {refundBreakdown.totalPhysicalItems !== refundBreakdown.totalReceiptItems ? `(${refundBreakdown.totalPhysicalItems} unidades físicas)` : ''} al inventario y se realizará una salida de caja de <strong className="text-error font-mono">{currency} {refundBreakdown.totalRefund.toFixed(2)}</strong>.
+            {inventoryTrackingEnabled ? (
+              <>
+                Se reintegrarán <strong>{refundBreakdown.totalReceiptItems} presentaciones</strong> {refundBreakdown.totalPhysicalItems !== refundBreakdown.totalReceiptItems ? `(${refundBreakdown.totalPhysicalItems} unidades físicas)` : ''} al inventario y se realizará una salida de caja de <strong className="text-error font-mono">{currency} {refundBreakdown.totalRefund.toFixed(2)}</strong>.
+              </>
+            ) : (
+              <>
+                Se registrará la devolución de <strong>{refundBreakdown.totalReceiptItems} presentaciones</strong> {refundBreakdown.totalPhysicalItems !== refundBreakdown.totalReceiptItems ? `(${refundBreakdown.totalPhysicalItems} unidades físicas)` : ''} y se realizará una salida de caja de <strong className="text-error font-mono">{currency} {refundBreakdown.totalRefund.toFixed(2)}</strong>.
+              </>
+            )}
           </p>
 
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-3 border-t border-base-200">

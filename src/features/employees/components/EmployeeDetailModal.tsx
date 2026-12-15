@@ -42,10 +42,10 @@ export const EmployeeDetailModal = ({ isOpen, onClose, employeeId }: Props) => {
   if (!isOpen) return null;
 
   return (
-    <ComerziaModal 
-      isOpen={isOpen} 
-      onClose={onClose} 
-      title="Ficha del Personal" 
+    <ComerziaModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Ficha del Personal"
       size="lg"
       variant="view"
       actions={
@@ -60,7 +60,7 @@ export const EmployeeDetailModal = ({ isOpen, onClose, employeeId }: Props) => {
         </div>
       ) : (
         <div className="space-y-6 pt-4 text-base-content/80">
-          
+
           {/* Header Info */}
           <div className="flex items-center gap-4 border-b border-base-200 pb-4">
             <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl">
@@ -88,7 +88,7 @@ export const EmployeeDetailModal = ({ isOpen, onClose, employeeId }: Props) => {
               <div className="space-y-2 text-sm">
                 <div className="flex gap-2">
                   <span className="font-semibold w-28">Documento:</span>
-                  <span>{detail.documentType?.label} {detail.documentNumber} {detail.documentExtension?.label ? `(${detail.documentExtension.label})` : ''}</span>
+                  <span>{detail.documentType?.label} {detail.documentNumber}</span>
                 </div>
                 <div className="flex gap-2">
                   <Mail size={16} className="text-base-content/50" />

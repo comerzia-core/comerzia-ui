@@ -30,6 +30,8 @@ export interface CompanySettings {
     id: string;
     commercialName: string;
     timezone: string;
+  locale?: string;
+  countryCode?: string;
     currencyCode: string;
     logoUrl: string | null;
     companyLogoUrl?: string | null;
@@ -37,6 +39,8 @@ export interface CompanySettings {
     companyQrUrl?: string | null;
     saleCustomerRegistrationEnabled?: boolean;
     receiptPrintingEnabled?: boolean;
+    inventoryTrackingEnabled?: boolean;
+    inventoryTrackingAllowedByPlan?: boolean;
     planTypeCode?: number;
     planTypeName?: string;
 }

@@ -8,7 +8,7 @@ import { registerGoogle } from '../../auth/services/oidcService';
 import type { PublicApiError, RegistrationForm } from '../types/public';
 import { passwordFeedback } from '../../auth/utils/passwordPolicy';
 
-const emptyForm: RegistrationForm = { firstName: '', paternalSurname: '', maternalSurname: '', email: '', username: '', password: '', commercialName: '', branchName: '' };
+const emptyForm: RegistrationForm = { firstName: '', paternalSurname: '', maternalSurname: '', email: '', username: '', password: '', commercialName: '', branchName: '', countryCode: '', timezone: '' };
 
 export function useRegistration() {
   const navigate = useNavigate();
@@ -55,6 +55,7 @@ export function useRegistration() {
       }
     } else {
       if (!form.commercialName.trim()) nextErrors.commercialName = 'Escribe el nombre de tu empresa.';
+      if (!form.countryCode || !form.timezone) nextErrors.countryCode = 'Selecciona país y zona horaria.';
       if (!form.branchName.trim()) nextErrors.branchName = 'Escribe el nombre de tu tienda.';
     }
     setErrors(nextErrors);
@@ -75,6 +76,7 @@ export function useRegistration() {
           maternalSurname: form.maternalSurname.trim() || undefined,
           commercialName: form.commercialName.trim(),
           branchName: form.branchName.trim(),
+          countryCode: form.countryCode, timezone: form.timezone,
           requestKey: requestKey.current
         };
         const response = await registerGoogle(payload);

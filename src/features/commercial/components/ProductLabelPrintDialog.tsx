@@ -19,7 +19,7 @@ export const ProductLabelPrintDialog = ({ product, onClose }: { product: Product
   const [isCalibrationOpen, setIsCalibrationOpen] = useState(false);
   const { options } = useLoadDictionaries([DICTIONARIES.HW_PRINT_JOB_STATUS]);
   const jobStatus = options[DICTIONARIES.HW_PRINT_JOB_STATUS].find(option => Number(option.value) === Number(printing.job?.status))?.label;
-  const locked = printing.isSubmitting || printing.job !== null;
+  const locked = printing.isSubmitting;
   return (
     <><ComerziaModal isOpen onClose={() => { if (isCalibrationOpen) setIsCalibrationOpen(false); else onClose(); }} size="md" compact title={<span className="flex items-center gap-2"><Barcode size={22} className="shrink-0" />Imprimir etiquetas</span>}
       actions={
@@ -36,7 +36,7 @@ export const ProductLabelPrintDialog = ({ product, onClose }: { product: Product
             className="flex-1 sm:flex-none sm:w-auto min-w-0"
             onClick={printing.print}
             isLoading={printing.isSubmitting}
-            disabled={locked || !printing.preview || printing.isPreviewLoading || !printing.quantityValid || !printing.deviceId || !printing.printerReady || !printing.rollReady}
+            disabled={!printing.canPrint}
             label="Imprimir"
           />
         </div>

@@ -19,11 +19,11 @@ import { SaasAuditPage } from '../features/saas/pages/SaasAuditPage';
 import { SaasRecoveryPage } from '../features/saas/pages/SaasRecoveryPage';
 import { SaasTechnicalPage } from '../features/saas/pages/SaasTechnicalPage';
 import { SaasPlatformSettingsPage } from '../features/saas/pages/SaasPlatformSettingsPage';
-import { SaasCitiesPage } from '../features/saas/pages/SaasCitiesPage';
+import { SaasCountriesPage } from '../features/saas/pages/SaasCountriesPage';
 import { SaasBillingHistoryPage } from '../features/saas/pages/SaasBillingHistoryPage';
 import { SaasBillingSettingsPage } from '../features/saas/pages/SaasBillingSettingsPage';
 import { SubscriptionPage } from '../features/organization/pages/SubscriptionPage';
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { DashboardPage } from "../features/dashboard/pages/DashboardPage";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -69,6 +69,14 @@ import { CustomersManagementPage } from "../features/sales/pages/CustomersManage
 import { ReturnsPage } from "../features/sales/pages/ReturnsPage";
 
 const ProfileLayout = () => isPlatformUser(useAuthStore(state => state.userProfile)) ? <SaasLayout /> : <DashboardLayout />;
+
+const InventoryTrackingGuard = () => {
+  const inventoryTrackingEnabled = useAuthStore(state =>
+    (state.userProfile?.companySettings?.inventoryTrackingAllowedByPlan ?? true)
+    && (state.userProfile?.companySettings?.inventoryTrackingEnabled ?? true)
+  );
+  return inventoryTrackingEnabled ? <Outlet /> : <Navigate to="/dashboard" replace />;
+};
 
 export default function PrivateRouter() {
   useDynamicBranding();
@@ -141,9 +149,8 @@ export default function PrivateRouter() {
                 <Route path="/saas/system/platform-settings" element={<SaasPlatformSettingsPage />} />
                 <Route path="/saas/platform-settings" element={<SaasPlatformSettingsPage />} />
               </Route>
-              <Route element={<PermissionGuard code="GEN_CITIES_READ" />}>
-                <Route path="/saas/system/cities" element={<SaasCitiesPage />} />
-                <Route path="/saas/cities" element={<SaasCitiesPage />} />
+              <Route element={<PermissionGuard code="GEN_COUNTRIES_READ" />}>
+                <Route path="/saas/system/countries" element={<SaasCountriesPage />} />
               </Route>
               <Route path="/saas/*" element={<NotFoundPage />} />
             </Route>
@@ -162,8 +169,10 @@ export default function PrivateRouter() {
 
             {/* --- MÓDULO FINANCE --- */}
             <Route path="/finance/cashflow" element={<UnderConstruction />} />
-            <Route path="/finance/profit" element={<UnderConstruction />} />
-            <Route path="/finance/analysis" element={<UnderConstruction />} />
+            <Route element={<InventoryTrackingGuard />}>
+              <Route path="/finance/profit" element={<UnderConstruction />} />
+              <Route path="/finance/analysis" element={<UnderConstruction />} />
+            </Route>
             <Route path="/finance/expenses" element={<UnderConstruction />} />
 
             {/* --- MÓDULO RRHH --- */}
@@ -173,11 +182,13 @@ export default function PrivateRouter() {
             
             <Route path="/commercial/catalog" element={<CatalogPage />} />
             <Route path="/commercial/stock-query" element={<StockQueryPage />} />
-            <Route path="/commercial/stock-movements" element={<StockMovementsPage />} />
+            <Route element={<InventoryTrackingGuard />}>
+              <Route path="/commercial/stock-movements" element={<StockMovementsPage />} />
+              <Route path="/commercial/inventories" element={<InventoriesPage />} />
+              <Route path="/commercial/reports" element={<StockReportsPage />} />
+              <Route path="/commercial/valuation" element={<StockValuationPage />} />
+            </Route>
             <Route path="/commercial/prices" element={<PricesPage />} />
-            <Route path="/commercial/inventories" element={<InventoriesPage />} />
-            <Route path="/commercial/reports" element={<StockReportsPage />} />
-            <Route path="/commercial/valuation" element={<StockValuationPage />} />
             <Route path="/commercial/forecast" element={<DemandForecastingPage />} />
 
             {/* --- POINT OF SALE --- */}

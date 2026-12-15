@@ -38,8 +38,10 @@ export const useCartStore = create<CartStore>((set, get) => ({
     const existing = get().items.find((item) =>
       item.productVariantId === product.productVariantId && item.priceTypeId === product.priceTypeId);
     const nextQuantity = (existing?.quantity ?? 0) + quantity;
-    if (nextQuantity * factor > product.stock) {
-      return { success: false, message: `Stock disponible: ${product.stock} unidades.` };
+    const isStockTracked = product.stockTracked !== false;
+    const availableStock = product.stock ?? 0;
+    if (isStockTracked && nextQuantity * factor > availableStock) {
+      return { success: false, message: `Stock disponible: ${availableStock} unidades.` };
     }
     const discount = existing?.lineTotalDiscount ?? lineTotalDiscount;
     if (!isMoneyAmount(discount) || toCents(discount) > toCents(getMaximumLineDiscount(existing ?? product, nextQuantity))) {
@@ -65,8 +67,10 @@ export const useCartStore = create<CartStore>((set, get) => ({
       return { success: true };
     }
     const factor = item.equivalenceFactor || 1;
-    if (!Number.isSafeInteger(quantity * factor) || quantity * factor > item.stock) {
-      return { success: false, message: `Stock disponible: ${Math.floor(item.stock / factor)} presentaciones.` };
+    const isStockTracked = item.stockTracked !== false;
+    const availableStock = item.stock ?? 0;
+    if (!Number.isSafeInteger(quantity * factor) || (isStockTracked && quantity * factor > availableStock)) {
+      return { success: false, message: `Stock disponible: ${Math.floor(availableStock / factor)} presentaciones.` };
     }
     if (toCents(item.lineTotalDiscount) > toCents(getMaximumLineDiscount(item, quantity))) {
       return { success: false, message: 'Reduce el descuento antes de cambiar la cantidad.' };
@@ -95,7 +99,9 @@ export const useCartStore = create<CartStore>((set, get) => ({
     const price = item.activePrices.find((entry) => entry.priceTypeId === priceTypeId);
     if (!price) return { success: false, message: 'Tipo de precio no disponible.' };
     const factor = price.equivalenceFactor || 1;
-    if (factor > item.stock) return { success: false, message: 'Stock insuficiente para esta presentación.' };
+    const isStockTracked = item.stockTracked !== false;
+    const availableStock = item.stock ?? 0;
+    if (isStockTracked && factor > availableStock) return { success: false, message: 'Stock insuficiente para esta presentación.' };
     // Otra presentación requiere revisar la cantidad y ofrecer un descuento nuevo.
     set({ items: get().items.map((entry) => entry === item
       ? { ...entry, priceTypeId: price.priceTypeId, priceTypeName: price.priceTypeName,
