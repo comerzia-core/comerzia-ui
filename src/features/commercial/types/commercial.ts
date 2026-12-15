@@ -87,7 +87,7 @@ export interface SyncVariantPricesRequest {
 export interface CreateInitialPriceRequest {
   priceTypeId: string;
   salePrice: number;
-  discountPrice: number;
+  discountPrice?: number | null;
 }
 
 export interface CreateFullVariantRequest {
@@ -123,7 +123,7 @@ export interface ScannerPriceResponse {
   priceTypeName: string;
   equivalenceFactor: number;
   salePrice: number;
-  discountPrice: number;
+  discountPrice?: number | null;
 }
 
 export interface ScannerStockBranchResponse {
@@ -380,7 +380,7 @@ export interface PageSalePriceHistoryResponse {
 export interface ChangePriceRequest {
   priceTypeId: string;
   salePrice: number;
-  discountPrice?: number;
+  discountPrice?: number | null;
   variantId: string;
 }
 

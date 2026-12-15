@@ -29,7 +29,7 @@ import type { CartItem } from '../store/useCartStore';
 import { ProductDiscountControl } from '../components/ProductDiscountControl';
 import { PaySaleModal } from '../components/PaySaleModal';
 import { RegisterSaleCustomerModal } from '../components/RegisterSaleCustomerModal';
-import { getCartLineKey, getLineSubtotal, getMaximumLineDiscount, toCents } from '../utils/cartPricing';
+import { getCartLineKey, getLineSubtotal, getMaximumLineDiscount, hasValidDiscountLimit, toCents } from '../utils/cartPricing';
 import {
   AlertCircle,
   ArrowRight,
@@ -753,10 +753,7 @@ export const NewSalePage = () => {
               {/* Listado de Cards de Productos */}
               <div className="space-y-3">
                 {items.map((item, idx) => {
-                  const maxDiscount = (item.discountPrice != null && item.discountPrice < item.salePrice)
-                    ? roundToTwo(item.salePrice - item.discountPrice)
-                    : 0;
-                  const hasDiscountLimit = maxDiscount > 0;
+                  const hasDiscountLimit = hasValidDiscountLimit(item);
                   const totalDiscount = item.lineTotalDiscount;
                   const subtotal = getLineSubtotal(item, item.quantity);
                   const finalTotal = roundToTwo(Math.max(0, subtotal - totalDiscount));
@@ -907,10 +904,7 @@ export const NewSalePage = () => {
                   </thead>
                   <tbody>
                     {items.map((item, idx) => {
-                      const maxDiscount = (item.discountPrice != null && item.discountPrice < item.salePrice)
-                        ? roundToTwo(item.salePrice - item.discountPrice)
-                        : 0;
-                      const hasDiscountLimit = maxDiscount > 0;
+                      const hasDiscountLimit = hasValidDiscountLimit(item);
                       const totalDiscount = item.lineTotalDiscount;
                       const subtotal = getLineSubtotal(item, item.quantity);
                       const finalTotal = roundToTwo(Math.max(0, subtotal - totalDiscount));

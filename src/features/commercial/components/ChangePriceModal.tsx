@@ -20,7 +20,7 @@ interface Props {
 export const ChangePriceModal = ({ isOpen, onClose, variantId, variantName, activePrices = [], initialPriceTypeId = '', onSuccess }: Props) => {
   const [priceTypeId, setPriceTypeId] = useState(initialPriceTypeId);
   const [salePrice, setSalePrice] = useState<number | ''>('');
-  const [discountPrice, setDiscountPrice] = useState<number | ''>(0);
+  const [discountPrice, setDiscountPrice] = useState<number | ''>('');
 
   const [shakeKey, setShakeKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,7 +31,7 @@ export const ChangePriceModal = ({ isOpen, onClose, variantId, variantName, acti
       setPriceTypeId(initialPriceTypeId);
       const currentPrice = activePrices.find(p => p.priceTypeId === initialPriceTypeId);
       setSalePrice(currentPrice?.salePrice || '');
-      setDiscountPrice(currentPrice?.discountPrice || 0);
+      setDiscountPrice(currentPrice?.discountPrice && currentPrice.discountPrice > 0 ? currentPrice.discountPrice : '');
     }
   }, [isOpen, initialPriceTypeId, activePrices]);
 
@@ -40,13 +40,25 @@ export const ChangePriceModal = ({ isOpen, onClose, variantId, variantName, acti
       setShakeKey(prev => prev + 1);
       return;
     }
+    const numericSale = Number(salePrice);
+    const rawDiscount = discountPrice !== '' ? Number(discountPrice) : null;
+    if (rawDiscount != null && (isNaN(rawDiscount) || rawDiscount < 0)) {
+      toastError("El precio de descuento debe ser un valor positivo.");
+      return;
+    }
+    if (rawDiscount != null && rawDiscount > 0 && rawDiscount >= numericSale) {
+      toastError("El precio de descuento debe ser menor al precio de venta.");
+      return;
+    }
+    const normalizedDiscount = rawDiscount != null && rawDiscount > 0 ? rawDiscount : null;
+
     setIsSubmitting(true);
     try {
       await commercialService.changePrice({
         variantId,
         priceTypeId,
-        salePrice: Number(salePrice),
-        discountPrice: Number(discountPrice) || Number(salePrice)
+        salePrice: numericSale,
+        discountPrice: normalizedDiscount
       });
       toastSuccess("Precio actualizado exitosamente. SCD Type 2 generado.");
       onSuccess();
