@@ -11,9 +11,14 @@ import { CreateFullProductModal } from '../components/CreateFullProductModal';
 import { BulkUploadModal } from '../components/BulkUploadModal';
 import { useToast } from '../../../context/ToastContext';
 import { useAuthStore } from '../../../stores/useAuthStore';
-import { Filter, ChevronDown, FileSpreadsheet, Search, X } from 'lucide-react';
+import { Filter, ChevronDown, FileSpreadsheet, Search, X, List, LayoutGrid } from 'lucide-react';
 import { getCatalogErrorMessage } from '../utils/catalogErrorMessages';
 import { useUrlParams } from '../../../hooks/useUrlState';
+import {
+  CATALOG_VIEW_MODE_STORAGE_KEY,
+  parseCatalogViewMode,
+  type CatalogViewMode
+} from '../../../utils/catalogViewMode';
 
 export const CatalogPage = () => {
   const { getParam, setParams } = useUrlParams();
@@ -52,6 +57,22 @@ export const CatalogPage = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [viewMode, setViewMode] = useState<CatalogViewMode>(() => {
+    try {
+      return parseCatalogViewMode(localStorage.getItem(CATALOG_VIEW_MODE_STORAGE_KEY));
+    } catch {
+      return 'list';
+    }
+  });
+
+  const handleViewModeChange = (nextMode: CatalogViewMode) => {
+    setViewMode(nextMode);
+    try {
+      localStorage.setItem(CATALOG_VIEW_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignorar si el almacenamiento local no está disponible
+    }
+  };
 
   // Debounce para la búsqueda por texto (300ms)
   useEffect(() => {
@@ -388,10 +409,47 @@ export const CatalogPage = () => {
         )}
       </div>
 
-      {/* CONTENEDOR DE TABLA DE PRODUCTOS */}
+      {/* CONTENEDOR DE TABLA / TARJETAS DE PRODUCTOS */}
       <div className="md:bg-base-100 md:p-6 md:rounded-2xl md:shadow-sm md:border md:border-base-200">
-        <div className="mb-3 md:mb-4 px-1 md:px-0">
-          <h2 className="text-sm md:text-lg font-bold text-base-content/70 md:text-base-content uppercase md:capitalize tracking-wider md:tracking-normal">Listado de Productos</h2>
+        <div className="mb-3 md:mb-4 px-1 md:px-0 flex items-center justify-between gap-2">
+          <h2 className="text-sm md:text-lg font-bold text-base-content/70 md:text-base-content uppercase md:capitalize tracking-wider md:tracking-normal">
+            Listado de Productos
+          </h2>
+
+          <div
+            role="group"
+            aria-label="Modo de visualización de productos"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-base-200/80 border border-base-300/60"
+          >
+            <button
+              type="button"
+              onClick={() => handleViewModeChange('list')}
+              aria-label="Vista de lista"
+              aria-pressed={viewMode === 'list'}
+              title="Vista de lista"
+              className={`p-1.5 rounded-lg transition-all ${
+                viewMode === 'list'
+                  ? 'bg-base-100 text-primary shadow-xs'
+                  : 'text-base-content/60 hover:text-base-content hover:bg-base-100/50'
+              }`}
+            >
+              <List className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleViewModeChange('cards')}
+              aria-label="Vista de tarjetas"
+              aria-pressed={viewMode === 'cards'}
+              title="Vista de tarjetas"
+              className={`p-1.5 rounded-lg transition-all ${
+                viewMode === 'cards'
+                  ? 'bg-base-100 text-primary shadow-xs'
+                  : 'text-base-content/60 hover:text-base-content hover:bg-base-100/50'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <ProductTable
@@ -400,6 +458,7 @@ export const CatalogPage = () => {
           segmentId={selectedSegmentId}
           brandId={selectedBrandId}
           refreshKey={refreshKey}
+          viewMode={viewMode}
         />
       </div>
 

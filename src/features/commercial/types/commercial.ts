@@ -32,6 +32,7 @@ export interface ProductResponse {
   variantName: string;
   status: boolean;
   brand: BrandResponse;
+  imageUrl?: string | null;
 }
 
 export interface ProductVariantResponse {
