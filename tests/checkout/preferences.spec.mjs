@@ -12,7 +12,8 @@ async function mockApi(page) {
     else if (url.pathname.endsWith('/hardware/agents')) { state.agents++; data = { content: [] }; }
     else if (url.pathname.endsWith('/hardware/print-jobs')) { state.prints++; data = { id: 'job' }; }
     else if (url.pathname.endsWith('/company/settings')) { state.saved = route.request().postDataJSON(); data = state.saved; }
-    else if (url.pathname.endsWith('/company/profile')) data = { legalName: 'Company', commercialName: 'Company', slug: 'company', taxId: 'test', currencyCode: 'BOB', timezone: 'America/La_Paz', taxPercentage: 0, currentSubscription: null, saleCustomerRegistrationEnabled: true, receiptPrintingEnabled: true, ...state.saved };
+    else if (url.pathname.endsWith('/company/profile')) data = { legalName: 'Company', commercialName: 'Company', slug: 'company', taxId: 'test', countryCode: 'BO', currencyCode: 'BOB', timezone: 'America/La_Paz', taxPercentage: 0, currentSubscription: null, saleCustomerRegistrationEnabled: true, receiptPrintingEnabled: true, ...state.saved };
+    else if (url.pathname.endsWith('/generic/countries')) data = [{ code: 'BO', name: 'Bolivia', currencyCode: 'BOB', callingCode: '591', locale: 'es-BO', publicRegistrationEnabled: true, minNationalLength: 8, maxNationalLength: 8, timezones: ['America/La_Paz'], defaultTimezone: 'America/La_Paz' }];
     else if (url.pathname.endsWith('/auth/profile')) data = { roles: ['OWNER'], permissions: [], companySettings: state.saved };
     await route.fulfill({ json: data });
   });

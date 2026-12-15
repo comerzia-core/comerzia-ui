@@ -119,12 +119,16 @@ test('an existing session is never replaced by public signup', async ({ page }) 
   await expect(page.getByRole('textbox')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull();
 });
-test('older installed apps open the operational entry rather than the landing', async ({ page }) => {
+test('installed apps retain the public home and open login on request', async ({ page }) => {
   await page.addInitScript(() => {
     const match = window.matchMedia.bind(window);
     window.matchMedia = query => { const result = match(query); if (query === '(display-mode: standalone)') Object.defineProperty(result, 'matches', { value: true }); return result; };
   });
-  await page.goto('/', { waitUntil: 'domcontentloaded' }); await expect(page).toHaveURL(/\/login$/);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(new URL('/', page.url()).href);
+  await page.getByRole('link', { name: 'Ir a mi empresa', exact: false }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Qué bueno verte.' })).toBeVisible();
 });
 test('mobile access does not download the hidden decorative video or poster', async ({ page, isMobile }) => {

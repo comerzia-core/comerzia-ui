@@ -96,13 +96,14 @@ test('an old agent disables calibration and an occupied queue shows the backend 
 test('an unconfirmed completed calibration allows a different roll only through a new manual request', async ({ page }) => {
   const api = await mockCalibration(page); await page.goto('/tests/labels/index.html?view=calibration');
   const dialog = calibrationDialog(page), calibrate = dialog.getByRole('button', { name: 'Calibrar', exact: true });
-  await expect(calibrate).toBeEnabled(); await calibrate.click(); api.complete();
+  await expect(calibrate).toBeEnabled(); await calibrate.click();
+  await expect.poll(() => api.requests).toEqual([{ rollSizeId: 'single' }]); api.complete();
   const confirm = dialog.getByRole('button', { name: 'Confirmar', exact: true });
   await expect(confirm).toBeDisabled(); await feedToggle(page).click(); await expect(confirm).toBeEnabled();
   await dialog.getByRole('combobox').selectOption('small');
   await expect(confirm).toHaveCount(0); expect(api.requests).toEqual([{ rollSizeId: 'single' }]);
   await expect(calibrate).toBeEnabled(); await calibrate.click();
-  expect(api.requests).toEqual([{ rollSizeId: 'single' }, { rollSizeId: 'small' }]); expect(api.confirmations).toHaveLength(0);
+  await expect.poll(() => api.requests).toEqual([{ rollSizeId: 'single' }, { rollSizeId: 'small' }]); expect(api.confirmations).toHaveLength(0);
   api.complete(); await expect(confirm).toBeDisabled();
 });
 
@@ -114,19 +115,13 @@ test('a failed calibration is visible and is never confirmed or retried automati
   await expect(calibrate).toBeEnabled(); expect(api.requests).toHaveLength(1); expect(api.confirmations).toHaveLength(0);
 });
 
-test('catalog blocks a different roll and opens calibration with the selected format', async ({ page }) => {
+test('catalog blocks a different roll and keeps calibration controls outside commercial printing', async ({ page }) => {
   const api = await mockCalibration(page); await page.goto('/tests/labels/index.html?view=catalog-calibration');
   const print = page.getByRole('button', { name: 'Imprimir', exact: true });
-  await expect(print).toBeEnabled(); await page.getByRole('combobox').nth(1).selectOption('small');
-  await expect(print).toBeDisabled(); await expect(page.getByText('El rollo no coincide', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Calibrar', exact: true }).click();
-  await expect(calibrationDialog(page).getByRole('combobox')).toHaveValue('small');
-  const calibrate = calibrationDialog(page).getByRole('button', { name: 'Calibrar', exact: true });
-  await expect(calibrate).toBeEnabled(); await calibrate.click(); api.complete();
-  const confirm = calibrationDialog(page).getByRole('button', { name: 'Confirmar', exact: true });
-  await expect(confirm).toBeDisabled(); await feedToggle(page).click(); await confirm.click();
-  await expect(calibrationDialog(page).getByText('Avance confirmado. Puedes imprimir con este rollo.')).toBeVisible();
-  await calibrationDialog(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await expect(print).toBeEnabled(); await print.click();
-  expect(api.printed).toEqual([{ previewId: 'preview', deviceId: 'printer', quantity: 3 }]); expect(api.requests).toHaveLength(1);
+  await expect(print).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Calibrar', exact: true })).toHaveCount(0);
+  await page.getByRole('combobox').nth(1).selectOption('small');
+  await expect(print).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Calibrar', exact: true })).toHaveCount(0);
+  expect(api.requests).toHaveLength(0); expect(api.confirmations).toHaveLength(0); expect(api.printed).toHaveLength(0);
 });

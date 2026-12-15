@@ -1,3 +1,4 @@
+import { platformConfigFixture } from '../fixtures/browserSession.mjs';
 import { test, expect } from '@playwright/test';
 
 const token = 'd'.repeat(64);
@@ -8,6 +9,7 @@ async function mockApi(page, inspectStatus = 200) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (!path.includes('/api/')) return route.continue();
+    if (path.endsWith('/public/platform/config')) return route.fulfill({ json: platformConfigFixture() });
     if (path.includes('/public/email-verification/')) {
       calls.push({ url: request.url(), method: request.method(), body: request.postDataJSON(), headers: request.headers() });
       if (path.endsWith('/inspect')) return route.fulfill({ status: inspectStatus, json: {
