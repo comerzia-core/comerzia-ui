@@ -8,15 +8,17 @@ import { Coins, Banknote } from 'lucide-react';
 import { commercialService } from '../services/commercialService';
 import type { StockEntryResponse, PendingCostEntryResponse } from '../types/commercial';
 import { formatDateForUser } from '../../../utils/date';
+import { VariantSalePricesReference } from './VariantSalePricesReference';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
   stockEntry: StockEntryResponse | PendingCostEntryResponse | null;
+  variantId?: string | null;
 }
 
-export const ValuateStockModal = ({ isOpen, onClose, onSuccess, stockEntry }: Props) => {
+export const ValuateStockModal = ({ isOpen, onClose, onSuccess, stockEntry, variantId }: Props) => {
   const [costInputType, setCostInputType] = useState<'unit' | 'total'>('unit');
   const [costInputValue, setCostInputValue] = useState<number | ''>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -24,6 +26,7 @@ export const ValuateStockModal = ({ isOpen, onClose, onSuccess, stockEntry }: Pr
 
   if (!stockEntry) return null;
 
+  const resolvedVariantId = variantId || ('variantId' in stockEntry ? stockEntry.variantId : null);
   const qty = stockEntry.quantityIn;
   const val = typeof costInputValue === 'number' ? costInputValue : 0;
   
@@ -83,6 +86,8 @@ export const ValuateStockModal = ({ isOpen, onClose, onSuccess, stockEntry }: Pr
             Fecha de Ingreso: <strong className="text-base-content">{formatDateForUser(stockEntry.entryDate)}</strong>
           </p>
         </div>
+
+        <VariantSalePricesReference variantId={isOpen ? resolvedVariantId : null} />
         
         <ComerziaRadioGroup
           label="Ingresar por:"

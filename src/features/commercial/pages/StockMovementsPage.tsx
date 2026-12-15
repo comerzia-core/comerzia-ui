@@ -47,6 +47,7 @@ import type { BranchResponse, TenantActiveBranchResponse } from '../../organizat
 import { DICTIONARIES } from '../../../config/dictionaries';
 import { useLoadDictionaries } from '../../../hooks/useLoadDictionaries';
 import { ValuateStockModal } from '../components/ValuateStockModal';
+import { VariantSalePricesReference } from '../components/VariantSalePricesReference';
 import { InventoryReportModal } from '../components/InventoryReportModal';
 import { QuickStockTransferModal } from '../components/QuickStockTransferModal';
 import { formatDateForUser } from '../../../utils/date';
@@ -1000,6 +1001,11 @@ export const StockMovementsPage = () => {
 
                       {hasCostPermission && (
                         <>
+                          <VariantSalePricesReference
+                            variantId={scannedVariant.variantId}
+                            currencyCode={currencyCode}
+                          />
+
                           <ComerziaRadioGroup
                             label="Ingresar por:"
                             name="costInputType"
@@ -1676,6 +1682,7 @@ export const StockMovementsPage = () => {
           }
         }}
         stockEntry={selectedPendingCostEntry || contextMenu.row}
+        variantId={selectedPendingCostEntry?.variantId || scannedVariant?.variantId}
       />
 
       <InventoryReportModal
