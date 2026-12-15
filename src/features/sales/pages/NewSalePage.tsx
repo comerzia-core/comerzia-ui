@@ -570,12 +570,12 @@ export const NewSalePage = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto sm:justify-end">
-          {/* Indicadores compactos de Turno de Caja (solo cuando tiene permisos de venta + cobro) */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto sm:justify-end">
+          {/* Fila 1 (mobile): Caja Activa + Apertura | o Caja cerrada a ancho completo */}
           {canDirectCheckoutByPerm && activeShift ? (
             <>
               <div
-                className={`flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border h-11 sm:h-[52px] shrink-0 ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border h-[52px] w-full sm:w-auto min-w-0 sm:shrink-0 ${
                   checkoutState.shiftStatus === 'ACTIVE_OTHER_BRANCH'
                     ? 'bg-warning/10 border-warning/30'
                     : 'bg-base-200/50 border-base-200'
@@ -586,28 +586,28 @@ export const NewSalePage = () => {
                     : `Caja activa: ${activeShift.cashName}`
                 }
               >
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <ShoppingCart size={15} />
+                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <ShoppingCart size={16} />
                 </div>
-                <div className="min-w-0 leading-tight">
-                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+                <div className="min-w-0 leading-tight flex-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block truncate">
                     Caja Activa
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-base-content truncate block max-w-[120px] sm:max-w-[150px]">
+                  <span className="text-xs sm:text-sm font-bold text-base-content truncate block sm:max-w-[150px]">
                     {activeShift.cashName || 'Sin Caja'}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-base-200/50 border border-base-200 h-11 sm:h-[52px] shrink-0">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary/10 text-secondary flex items-center justify-center shrink-0">
-                  <Clock size={15} />
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-base-200/50 border border-base-200 h-[52px] w-full sm:w-auto min-w-0 sm:shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-secondary/10 text-secondary flex items-center justify-center shrink-0">
+                  <Clock size={16} />
                 </div>
-                <div className="min-w-0 leading-tight">
-                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+                <div className="min-w-0 leading-tight flex-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block truncate">
                     Apertura
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-base-content font-mono block">
+                  <span className="text-xs sm:text-sm font-bold text-base-content font-mono truncate block">
                     {activeShift.openedAt ? formatTimeForUser(activeShift.openedAt) : '--:--'}
                   </span>
                 </div>
@@ -617,31 +617,31 @@ export const NewSalePage = () => {
             canManageShifts ? (
               <Link
                 to="/pos/shifts"
-                className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-warning/10 border border-warning/30 hover:bg-warning/20 transition-colors h-11 sm:h-[52px] shrink-0"
+                className="col-span-2 sm:col-span-1 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-warning/10 border border-warning/30 hover:bg-warning/20 transition-colors h-[52px] w-full sm:w-auto min-w-0 sm:shrink-0"
                 title="No tienes un turno abierto. Haz clic para ir a Turnos y Arqueos."
               >
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-warning/20 text-warning flex items-center justify-center shrink-0">
-                  <ShoppingCart size={15} />
+                <div className="w-8 h-8 rounded-lg bg-warning/20 text-warning flex items-center justify-center shrink-0">
+                  <ShoppingCart size={16} />
                 </div>
-                <div className="min-w-0 leading-tight">
-                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-warning block">
+                <div className="min-w-0 leading-tight flex-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-warning block truncate">
                     Turno POS
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-base-content block">
+                  <span className="text-xs sm:text-sm font-bold text-base-content truncate block">
                     Caja cerrada
                   </span>
                 </div>
               </Link>
             ) : (
-              <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-base-200/60 border border-base-300 h-11 sm:h-[52px] shrink-0">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-base-300/70 text-base-content/50 flex items-center justify-center shrink-0">
-                  <ShoppingCart size={15} />
+              <div className="col-span-2 sm:col-span-1 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-base-200/60 border border-base-300 h-[52px] w-full sm:w-auto min-w-0 sm:shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-base-300/70 text-base-content/50 flex items-center justify-center shrink-0">
+                  <ShoppingCart size={16} />
                 </div>
-                <div className="min-w-0 leading-tight">
-                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+                <div className="min-w-0 leading-tight flex-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block truncate">
                     Turno POS
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-base-content/70 block">
+                  <span className="text-xs sm:text-sm font-bold text-base-content/70 truncate block">
                     Caja cerrada
                   </span>
                 </div>
@@ -649,15 +649,15 @@ export const NewSalePage = () => {
             )
           ) : null}
 
-          {/* Botón Ir a Terminal de Cobro (POS) */}
+          {/* Fila 2 (mobile): Terminal de Cobro + Sucursal */}
           {canAccessPosTerminal && (
             <ComerziaButton
               variant="ghost"
               label="Terminal de Cobro"
-              responsive={true}
+              responsive={false}
               tooltip="Terminal de Cobro"
-              icon={<Monitor size={18} className="text-primary" />}
-              className="font-semibold rounded-xl border border-base-300 hover:border-primary hover:bg-primary/10 transition-all text-xs sm:text-sm px-3 sm:px-4 min-w-0 shrink-0 h-11 sm:h-[52px]"
+              icon={<Monitor size={17} className="text-primary shrink-0" />}
+              className={`${branchSelectorMode === 'HIDDEN' ? 'col-span-2 sm:col-span-1' : ''} font-semibold rounded-xl border border-base-300 hover:border-primary hover:bg-primary/10 transition-all text-xs sm:text-sm px-2.5 sm:px-4 min-w-0 w-full sm:w-auto sm:shrink-0 h-[52px] justify-center`}
               onClick={() => navigate('/pos/terminal')}
             />
           )}
@@ -665,14 +665,14 @@ export const NewSalePage = () => {
           {/* Sucursal: chip estático si solo hay 1 activa, selector si hay más de 1 */}
           {branchSelectorMode === 'STATIC' && branches[0] && (
             <div
-              className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-base-200/50 border border-base-200 h-11 sm:h-[52px] shrink-0 max-w-full sm:max-w-xs"
+              className={`${!canAccessPosTerminal ? 'col-span-2 sm:col-span-1' : ''} flex items-center gap-2.5 px-3 py-2 rounded-xl bg-base-200/50 border border-base-200 h-[52px] w-full sm:w-auto min-w-0 sm:shrink-0 sm:max-w-xs`}
               title={branches[0].name}
             >
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                 <Store size={16} />
               </div>
-              <div className="min-w-0 leading-tight">
-                <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+              <div className="min-w-0 leading-tight flex-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block truncate">
                   Sucursal
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-base-content truncate block">
@@ -683,9 +683,9 @@ export const NewSalePage = () => {
           )}
 
           {branchSelectorMode === 'SELECT' && (
-            <div className="flex items-center gap-2 sm:gap-3 bg-base-200/50 p-1.5 sm:p-2.5 rounded-xl border border-[#d1d5db] dark:border-white/200 hover:border-primary transition-all flex-1 sm:flex-initial sm:w-auto max-w-full sm:max-w-xs shrink-0 h-11 sm:h-[52px]">
-              <div className="p-1.5 sm:p-2 rounded-lg bg-primary/10 text-primary shrink-0">
-                <Store size={18} />
+            <div className={`${!canAccessPosTerminal ? 'col-span-2 sm:col-span-1' : ''} flex items-center gap-2 bg-base-200/50 px-2.5 py-2 rounded-xl border border-[#d1d5db] dark:border-white/200 hover:border-primary transition-all w-full sm:w-auto sm:max-w-xs min-w-0 sm:shrink-0 h-[52px]`}>
+              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Store size={16} />
               </div>
               <div className="flex flex-col min-w-0 flex-1">
                 <select
