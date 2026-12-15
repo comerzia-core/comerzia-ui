@@ -19,11 +19,26 @@ export const CompanyProfilePage = () => {
   const countries = useCountries();
   const canReadPrices = useAuthStore(state => state.hasPermission('ORG_SETTINGS_READ') || state.hasPermission('ORG_SETTINGS_MANAGE'));
   const { profileData, isLoading, isSaving, companyLogo, setCompanyLogo, ticketLogo, setTicketLogo,
-    companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, handleSaveSettings,
+    companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, validateForm, handleSaveSettings,
     tab, setTab, canManageSettings } = useCompanyProfileSettings();
   const [pendingInventoryToggle, setPendingInventoryToggle] = useState<boolean | null>(null);
   const inventoryTrackingAllowedByPlan = profileData?.inventoryTrackingAllowedByPlan ?? true;
+  const savedInventoryTrackingEnabled = inventoryTrackingAllowedByPlan && (profileData?.inventoryTrackingEnabled ?? true);
   const inventoryTrackingEnabled = inventoryTrackingAllowedByPlan && (formData.inventoryTrackingEnabled ?? true);
+
+  const handleSaveClick = () => {
+    if (!canManageSettings || isSaving || !validateForm()) return;
+    if (inventoryTrackingAllowedByPlan && inventoryTrackingEnabled !== savedInventoryTrackingEnabled) {
+      setPendingInventoryToggle(inventoryTrackingEnabled);
+      return;
+    }
+    void handleSaveSettings();
+  };
+
+  const handleConfirmInventoryChange = () => {
+    setPendingInventoryToggle(null);
+    void handleSaveSettings();
+  };
 
   if (isLoading || !profileData) {
     return (
@@ -308,7 +323,7 @@ export const CompanyProfilePage = () => {
                       checked={inventoryTrackingEnabled}
                       onChange={() => {
                         if (inventoryTrackingAllowedByPlan) {
-                          setPendingInventoryToggle(!inventoryTrackingEnabled);
+                          setFormData(prev => ({ ...prev, inventoryTrackingEnabled: !inventoryTrackingEnabled }));
                         }
                       }}
                     />
@@ -351,7 +366,7 @@ export const CompanyProfilePage = () => {
 
               {/* ACTION BUTTONS */}
               <div className="card-actions justify-end border-t border-base-200 pt-6 mt-auto w-full">
-                <BtnSave disabled={!canManageSettings} onClick={handleSaveSettings} isLoading={isSaving} label="Guardar Cambios" responsive={false} className="w-full sm:w-auto" />
+                <BtnSave disabled={!canManageSettings} onClick={handleSaveClick} isLoading={isSaving} label="Guardar Cambios" responsive={false} className="w-full sm:w-auto" />
               </div>
 
             </div>
@@ -372,12 +387,7 @@ export const CompanyProfilePage = () => {
             <ComerziaButton
               variant="primary"
               label="Confirmar cambio"
-              onClick={() => {
-                if (pendingInventoryToggle !== null) {
-                  setFormData(prev => ({ ...prev, inventoryTrackingEnabled: pendingInventoryToggle }));
-                }
-                setPendingInventoryToggle(null);
-              }}
+              onClick={handleConfirmInventoryChange}
             />
           </div>
         }
@@ -387,14 +397,14 @@ export const CompanyProfilePage = () => {
             <>
               <p>Al activar el control de inventario, las nuevas ventas volverán a descontar stock por lotes FIFO y requerirán entradas de stock activas.</p>
               <p className="text-xs text-warning font-medium">
-                Recomendación: verifica o realiza un conteo físico de tu inventario existente antes de vender. Recuerda que no debe haber pedidos pendientes al guardar.
+                Recomendación: verifica o realiza un conteo físico de tu inventario existente antes de vender. No debe haber pedidos pendientes de cobro para aplicar este cambio.
               </p>
             </>
           ) : (
             <>
               <p>Al pasar a <strong>Modo Sin Stock</strong>, podrás vender cualquier producto/variante con precio activo sin registrar entradas ni costos de inventario.</p>
               <p className="text-xs text-base-content/60">
-                Tu historial de lotes y ventas anteriores se conserva intacto. Los módulos de inventario físico y las métricas de costo/ganancia se ocultarán mientras este modo esté activo. Recuerda guardar los cambios y asegurarte de no tener pedidos pendientes.
+                Tu historial de lotes y ventas anteriores se conserva intacto. Los módulos de inventario físico y las métricas de costo/ganancia se ocultarán mientras este modo esté activo. No debe haber pedidos pendientes de cobro para aplicar este cambio.
               </p>
             </>
           )}

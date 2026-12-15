@@ -225,6 +225,6 @@ export function useCompanyProfileSettings() {
   };
 
   return { profileData, isLoading, isSaving, companyLogo, setCompanyLogo, ticketLogo, setTicketLogo,
-    companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, handleSaveSettings,
+    companyQr, setCompanyQr, shakeKey, errors, formData, setFormData, handleChange, validateForm, handleSaveSettings,
     tab, setTab, canManageSettings };
 }
