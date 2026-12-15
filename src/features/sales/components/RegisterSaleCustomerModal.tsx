@@ -17,9 +17,19 @@ interface Props {
   saleId: string | null;
   saleNumber?: string | null;
   onSuccess: () => void;
+  selectionMode?: boolean;
+  onCustomerSelected?: (customer: CustomerProfileResponse) => void;
 }
 
-export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber, onSuccess }: Props) => {
+export const RegisterSaleCustomerModal = ({
+  isOpen,
+  onClose,
+  saleId,
+  saleNumber,
+  onSuccess,
+  selectionMode = false,
+  onCustomerSelected
+}: Props) => {
   const { options, isLoading: isLoadingDict } = useLoadDictionaries([
     DICTIONARIES.CUSTOMER_TYPE,
     DICTIONARIES.DOCUMENT_TYPE,
@@ -76,7 +86,7 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
     }
   }, [isOpen]);
 
-  if (!saleId) return null;
+  if (!selectionMode && !saleId) return null;
 
   // Buscar cliente existente por celular
   const handleSearchCustomerByPhone = async (e?: React.FormEvent) => {
@@ -120,9 +130,17 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
     }
   };
 
-  // Enviar y vincular cliente a la venta
+  // Enviar y vincular cliente a la venta (o seleccionar antes del cobro directo)
   const handleSubmit = async () => {
     if (foundCustomer) {
+      if (selectionMode) {
+        onCustomerSelected?.(foundCustomer);
+        toastSuccess(`Cliente seleccionado: ${foundCustomer.fullName || foundCustomer.firstName}`);
+        onSuccess();
+        onClose();
+        return;
+      }
+      if (!saleId) return;
       setIsSubmitting(true);
       try {
         await salesService.assignCustomerToSale(saleId, foundCustomer.id);
@@ -153,20 +171,29 @@ export const RegisterSaleCustomerModal = ({ isOpen, onClose, saleId, saleNumber,
       return;
     }
 
+    const customerPayload = {
+      customerType: Number(customerType),
+      firstName: firstName.trim(),
+      paternalSurname: paternalSurname.trim() || undefined,
+      maternalSurname: maternalSurname.trim() || undefined,
+      documentType: documentType ? Number(documentType) : undefined,
+      documentNumber: documentNumber.trim() || undefined,
+      phoneNumber: phoneNumber.trim(),
+      email: email.trim() || undefined
+    };
+
     setIsSubmitting(true);
     try {
-      await salesService.createCustomerFromSale(saleId, {
-        customerType: Number(customerType),
-        firstName: firstName.trim(),
-        paternalSurname: paternalSurname.trim() || undefined,
-        maternalSurname: maternalSurname.trim() || undefined,
-        documentType: documentType ? Number(documentType) : undefined,
-        documentNumber: documentNumber.trim() || undefined,
-        phoneNumber: phoneNumber.trim(),
-        email: email.trim() || undefined
-      });
+      if (selectionMode) {
+        const created = await salesService.createCustomer(customerPayload);
+        onCustomerSelected?.(created);
+        toastSuccess("Cliente registrado y seleccionado para el cobro.");
+      } else {
+        if (!saleId) return;
+        await salesService.createCustomerFromSale(saleId, customerPayload);
+        toastSuccess("Cliente registrado y vinculado exitosamente a la venta.");
+      }
 
-      toastSuccess("Cliente registrado y vinculado exitosamente a la venta.");
       onSuccess();
       onClose();
     } catch (e: any) {

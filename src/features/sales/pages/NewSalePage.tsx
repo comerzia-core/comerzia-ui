@@ -1,20 +1,54 @@
 import { InactiveProductNotice } from '../../commercial/components/InactiveProductNotice';
 import { ProductVariantImage } from '../../commercial/components/ProductVariantImage';
-import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { salesService } from '../services/salesService';
+import { posService } from '../../pos/services/posService';
+import { hardwareService } from '../../pos/services/hardwareService';
+import { HwPrintJobTypeCode } from '../../pos/types/hardware';
+import type { ShiftSummaryResponse } from '../../pos/types/pos';
+import { useRealtimeRefresh } from '../../realtime/hooks/useRealtimeRefresh';
 import { useCartStore } from '../store/useCartStore';
-import type { SalesCatalogItem, SalesProductResponse, SalesCatalogSuggestionResponse, SaleResponse, SaleBranchResponse, CreateSaleRequest } from '../types/sales';
+import type {
+  SalesCatalogItem,
+  SalesProductResponse,
+  SalesCatalogSuggestionResponse,
+  SaleResponse,
+  SaleBranchResponse,
+  CreateSaleRequest,
+  CustomerProfileResponse
+} from '../types/sales';
 import { useToast } from '../../../context/ToastContext';
 import { CommercialProductSearchBar } from '../../commercial/components/CommercialProductSearchBar';
 import { ComerziaButton } from '../../../components/ui/ComerziaButton';
+import { ComerziaModal } from '../../../components/ui/ComerziaModal';
+import { ComerziaSwitch } from '../../../components/ui/ComerziaSwitch';
+import { BtnCancel, BtnPrint } from '../../../components/ui/CrudButtons';
 import type { CartItem } from '../store/useCartStore';
 import { ProductDiscountControl } from '../components/ProductDiscountControl';
+import { PaySaleModal } from '../components/PaySaleModal';
+import { RegisterSaleCustomerModal } from '../components/RegisterSaleCustomerModal';
 import { getCartLineKey, getLineSubtotal, getMaximumLineDiscount, toCents } from '../utils/cartPricing';
-import { AlertCircle, ArrowRight, ShoppingCart, Store, ChevronDown, ChevronUp, Trash2, Tag, X, Monitor } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Banknote,
+  CheckCircle2,
+  Clock,
+  ShoppingCart,
+  Store,
+  ChevronDown,
+  ChevronUp,
+  Trash2,
+  Tag,
+  X,
+  Monitor
+} from 'lucide-react';
 import { roundToTwo } from '../../../utils/currency';
+import { formatTimeForUser } from '../../../utils/date';
 import { getPosOperationMessage } from '../../pos/utils/posOperationMessages';
+import { resolveBranchSelectorMode, resolveNewSaleCheckoutState } from '../../../utils/posDirectCheckout';
 
 interface QuantityControlProps {
   item: CartItem;
@@ -117,12 +151,13 @@ export const NewSalePage = () => {
   const navigate = useNavigate();
   const editSale = location.state?.editSale as SaleResponse | undefined;
 
-  const { hasPermission, hasRole, userProfile } = useAuthStore();
+  const { hasPermission, userProfile } = useAuthStore();
   const hasSwitchBranchPerm = hasPermission('SWITCH_BRANCH_SALES');
-  const roles = userProfile?.roles || [];
-  const isCashier = hasRole('CASHIER') || roles.includes('CASHIER');
-  const isSeller = hasRole('SELLER') || roles.includes('SELLER');
-  const canAccessPosTerminal = (isCashier && isSeller);
+  const canCreateSale = hasPermission('SAL_SALES_CREATE');
+  const canProcessPayment = hasPermission('SAL_PROCESS_PAYMENT');
+  const canDirectCheckoutByPerm = canCreateSale && canProcessPayment;
+  const canAccessPosTerminal = canProcessPayment || hasPermission('POS_TERMINAL_VIEW');
+  const canManageShifts = hasPermission('POS_SHIFTS_MANAGE_OWN') || hasPermission('POS_SHIFTS_MANAGE_ALL') || hasPermission('POS_SHIFTS_READ_OWN');
 
   const { success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
 
@@ -134,6 +169,16 @@ export const NewSalePage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [inactiveSelection, setInactiveSelection] = useState(false);
 
+  // Estado de turno propio (solo se consulta cuando el usuario tiene ambos permisos: vender y cobrar)
+  const [activeShift, setActiveShift] = useState<ShiftSummaryResponse | null>(null);
+  const [isDirectPayModalOpen, setIsDirectPayModalOpen] = useState(false);
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerProfileResponse | null>(null);
+  const [paidSaleForReceipt, setPaidSaleForReceipt] = useState<SaleResponse | null>(null);
+  const [autoPrintTicket, setAutoPrintTicket] = useState<boolean>(
+    () => localStorage.getItem('auto_print_receipt') === 'true'
+  );
+
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
 
   const {
@@ -142,11 +187,36 @@ export const NewSalePage = () => {
   } = useCartStore();
 
   const currency = userProfile?.companySettings?.currencyCode || 'USD';
-  const inventoryTrackingEnabled = userProfile?.companySettings?.inventoryTrackingEnabled ?? true;
+  const inventoryTrackingEnabled =
+    (userProfile?.companySettings?.inventoryTrackingAllowedByPlan ?? true)
+    && (userProfile?.companySettings?.inventoryTrackingEnabled ?? true);
+  const receiptPrintingEnabled = userProfile?.companySettings?.receiptPrintingEnabled ?? true;
+  const customerRegistrationEnabled = userProfile?.companySettings?.saleCustomerRegistrationEnabled ?? true;
+
+  const loadActiveShift = useCallback(async () => {
+    if (!canDirectCheckoutByPerm) {
+      setActiveShift(null);
+      return;
+    }
+    try {
+      const shiftData = await posService.getMyActiveShiftSummary();
+      setActiveShift(shiftData);
+    } catch {
+      setActiveShift(null);
+    }
+  }, [canDirectCheckoutByPerm]);
+
+  useRealtimeRefresh(['POS'], async () => {
+    if (canDirectCheckoutByPerm) {
+      await loadActiveShift();
+    }
+  });
 
   useEffect(() => {
     initView();
     clearCart();
+    setSelectedCustomer(null);
+    void loadActiveShift();
   }, []);
 
   const initView = async () => {
@@ -344,21 +414,100 @@ export const NewSalePage = () => {
 
 
 
-  const handleSendToRegister = async () => {
-    if (isSubmitting) return;
-    const currentItems = useCartStore.getState().items;
+  const branchSelectorMode = resolveBranchSelectorMode(hasSwitchBranchPerm, branches.length);
+  const checkoutState = resolveNewSaleCheckoutState({
+    isEditMode: !!editSale,
+    canCreateSale,
+    canProcessPayment,
+    activeShift,
+    selectedBranchId: selectedBranchId || null
+  });
 
+  const validateCartBeforeSubmit = () => {
+    const currentItems = useCartStore.getState().items;
     if (currentItems.length === 0) {
       toastError('El carrito está vacío. Agregue al menos un producto.');
-      return;
+      return null;
     }
 
     const invalidDiscount = currentItems.find((item) => item.discountError
       || toCents(item.lineTotalDiscount) > toCents(getMaximumLineDiscount(item, item.quantity)));
     if (invalidDiscount) {
       toastWarning(invalidDiscount.discountError || 'Revisa el descuento del producto.');
+      return null;
+    }
+    return currentItems;
+  };
+
+  const printReceiptJob = async (sale: SaleResponse) => {
+    if (!receiptPrintingEnabled) return;
+    try {
+      await hardwareService.createPrintJob({
+        jobType: HwPrintJobTypeCode.RECEIPT_PRINT,
+        payload: {
+          saleId: sale.id,
+          invoiceNumber: sale.saleNumber,
+          customer: sale.customer?.fullName || sale.customer?.firstName || 'Consumidor Final',
+          total: sale.totalAmount,
+          openDrawer: true,
+        },
+      });
+      toastSuccess(`Ticket #${sale.saleNumber || ''} enviado a la impresora.`);
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } } };
+      toastError(errorObj.response?.data?.message || 'Error al imprimir ticket.');
+    }
+  };
+
+  const handleDirectCheckoutSubmit = async (payments: { paymentType: number; amount: number }[]) => {
+    const currentItems = validateCartBeforeSubmit();
+    if (!currentItems || !activeShift) {
+      throw new Error('No se pudo validar el carrito o el turno activo.');
+    }
+
+    return salesService.directCheckout({
+      branchId: requiresBranchContext ? selectedBranchId : null,
+      customerId: customerRegistrationEnabled && selectedCustomer ? selectedCustomer.id : null,
+      shiftId: activeShift.id,
+      expectedTotalAmount: roundToTwo(getTotal()),
+      details: currentItems.map(i => ({
+        productVariantId: i.productVariantId,
+        priceTypeId: i.priceTypeId,
+        receiptQuantity: i.quantity,
+        lineTotalDiscount: i.lineTotalDiscount || 0
+      })),
+      payments
+    });
+  };
+
+  const handleDirectPaymentSuccess = (_saleId: string, _saleNumber?: string, completedSale?: SaleResponse) => {
+    clearCart();
+    setSelectedCustomer(null);
+    void loadActiveShift();
+
+    if (completedSale && receiptPrintingEnabled) {
+      if (autoPrintTicket) {
+        void printReceiptJob(completedSale);
+      } else {
+        setPaidSaleForReceipt(completedSale);
+      }
+    }
+  };
+
+  const handlePrimaryAction = () => {
+    if (checkoutState.mode === 'DIRECT_CHECKOUT') {
+      const currentItems = validateCartBeforeSubmit();
+      if (!currentItems) return;
+      setIsDirectPayModalOpen(true);
       return;
     }
+    void handleSendToRegister();
+  };
+
+  const handleSendToRegister = async () => {
+    if (isSubmitting) return;
+    const currentItems = validateCartBeforeSubmit();
+    if (!currentItems) return;
 
     setIsSubmitting(true);
     try {
@@ -421,7 +570,85 @@ export const NewSalePage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto sm:justify-end">
+          {/* Indicadores compactos de Turno de Caja (solo cuando tiene permisos de venta + cobro) */}
+          {canDirectCheckoutByPerm && activeShift ? (
+            <>
+              <div
+                className={`flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border h-11 sm:h-[52px] shrink-0 ${
+                  checkoutState.shiftStatus === 'ACTIVE_OTHER_BRANCH'
+                    ? 'bg-warning/10 border-warning/30'
+                    : 'bg-base-200/50 border-base-200'
+                }`}
+                title={
+                  checkoutState.shiftStatus === 'ACTIVE_OTHER_BRANCH'
+                    ? `Tu turno abierto pertenece a ${activeShift.branchName}. Para cobrar directo aquí, selecciona esa sucursal.`
+                    : `Caja activa: ${activeShift.cashName}`
+                }
+              >
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <ShoppingCart size={15} />
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+                    Caja Activa
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-base-content truncate block max-w-[120px] sm:max-w-[150px]">
+                    {activeShift.cashName || 'Sin Caja'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-base-200/50 border border-base-200 h-11 sm:h-[52px] shrink-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary/10 text-secondary flex items-center justify-center shrink-0">
+                  <Clock size={15} />
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+                    Apertura
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-base-content font-mono block">
+                    {activeShift.openedAt ? formatTimeForUser(activeShift.openedAt) : '--:--'}
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : canDirectCheckoutByPerm ? (
+            canManageShifts ? (
+              <Link
+                to="/pos/shifts"
+                className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-warning/10 border border-warning/30 hover:bg-warning/20 transition-colors h-11 sm:h-[52px] shrink-0"
+                title="No tienes un turno abierto. Haz clic para ir a Turnos y Arqueos."
+              >
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-warning/20 text-warning flex items-center justify-center shrink-0">
+                  <ShoppingCart size={15} />
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-warning block">
+                    Turno POS
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-base-content block">
+                    Caja cerrada
+                  </span>
+                </div>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-base-200/60 border border-base-300 h-11 sm:h-[52px] shrink-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-base-300/70 text-base-content/50 flex items-center justify-center shrink-0">
+                  <ShoppingCart size={15} />
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+                    Turno POS
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-base-content/70 block">
+                    Caja cerrada
+                  </span>
+                </div>
+              </div>
+            )
+          ) : null}
+
           {/* Botón Ir a Terminal de Cobro (POS) */}
           {canAccessPosTerminal && (
             <ComerziaButton
@@ -435,9 +662,28 @@ export const NewSalePage = () => {
             />
           )}
 
-          {/* Selector de Sucursal */}
-          {hasSwitchBranchPerm && branches.length > 0 && (
-            <div className="flex items-center gap-2 sm:gap-3 bg-base-200/50 p-1.5 sm:p-2.5 rounded-xl border border-[#d1d5db] dark:border-white/200 hover:border-primary transition-all flex-1 sm:flex-initial sm:w-auto max-w-full sm:max-w-xs shrink-0">
+          {/* Sucursal: chip estático si solo hay 1 activa, selector si hay más de 1 */}
+          {branchSelectorMode === 'STATIC' && branches[0] && (
+            <div
+              className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-base-200/50 border border-base-200 h-11 sm:h-[52px] shrink-0 max-w-full sm:max-w-xs"
+              title={branches[0].name}
+            >
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Store size={16} />
+              </div>
+              <div className="min-w-0 leading-tight">
+                <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-base-content/50 block">
+                  Sucursal
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-base-content truncate block">
+                  {branches[0].name}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {branchSelectorMode === 'SELECT' && (
+            <div className="flex items-center gap-2 sm:gap-3 bg-base-200/50 p-1.5 sm:p-2.5 rounded-xl border border-[#d1d5db] dark:border-white/200 hover:border-primary transition-all flex-1 sm:flex-initial sm:w-auto max-w-full sm:max-w-xs shrink-0 h-11 sm:h-[52px]">
               <div className="p-1.5 sm:p-2 rounded-lg bg-primary/10 text-primary shrink-0">
                 <Store size={18} />
               </div>
@@ -807,17 +1053,105 @@ export const NewSalePage = () => {
         <div className="flex flex-col justify-end w-full md:w-auto shrink-0">
           <ComerziaButton
             variant="primary"
-            label={editSale ? 'Actualizar Venta' : 'Enviar a Caja'}
-            icon={<ArrowRight size={24} />}
+            label={checkoutState.buttonLabel}
+            icon={checkoutState.mode === 'DIRECT_CHECKOUT' ? <Banknote size={24} /> : <ArrowRight size={24} />}
             className="shadow-xl shadow-primary/20 text-base sm:text-lg font-bold py-4 px-8 w-full md:w-auto h-auto rounded-2xl"
             disabled={items.length === 0 || isSubmitting}
             isLoading={isSubmitting}
-            onClick={handleSendToRegister}
+            onClick={handlePrimaryAction}
           />
         </div>
       </div>
 
+      {/* Modal de Cobro Directo (Atómico) */}
+      <PaySaleModal
+        isOpen={isDirectPayModalOpen}
+        onClose={() => setIsDirectPayModalOpen(false)}
+        sale={null}
+        shiftId={activeShift?.id || ''}
+        onPaymentSuccess={handleDirectPaymentSuccess}
+        directSummary={{
+          totalAmount: roundToTwo(getTotal()),
+          itemCount: items.length,
+          discountedAmount: roundToTwo(getDiscountedAmount())
+        }}
+        onDirectCheckout={handleDirectCheckoutSubmit}
+        customerRegistrationEnabled={customerRegistrationEnabled}
+        selectedCustomer={selectedCustomer}
+        onOpenCustomerModal={() => setIsCustomerModalOpen(true)}
+        onClearCustomer={() => setSelectedCustomer(null)}
+      />
 
+      {/* Modal de Selección / Registro de Cliente Opcional antes del Cobro Directo */}
+      {customerRegistrationEnabled && (
+        <RegisterSaleCustomerModal
+          isOpen={isCustomerModalOpen}
+          onClose={() => setIsCustomerModalOpen(false)}
+          saleId={null}
+          selectionMode={true}
+          onCustomerSelected={(customer) => setSelectedCustomer(customer)}
+          onSuccess={() => {}}
+        />
+      )}
+
+      {/* Modal: Éxito de Cobro e Impresión de Ticket (igual que en Terminal de Cobro) */}
+      {receiptPrintingEnabled && paidSaleForReceipt && (
+        <ComerziaModal
+          isOpen={!!paidSaleForReceipt}
+          onClose={() => setPaidSaleForReceipt(null)}
+          title={
+            <div className="flex items-center gap-2 text-success">
+              <CheckCircle2 size={22} />
+              <span className="font-bold text-lg text-base-content">¡Cobro Completado con Éxito!</span>
+            </div>
+          }
+          size="sm"
+        >
+          <div className="space-y-4">
+            <div className="p-4 bg-success/10 rounded-2xl border border-success/20 text-center">
+              <p className="text-xs text-base-content/60 font-semibold uppercase tracking-wider">Venta Registrada</p>
+              <h3 className="text-2xl font-black font-mono text-base-content mt-0.5">
+                {paidSaleForReceipt.saleNumber ? `#${paidSaleForReceipt.saleNumber}` : 'Finalizada'}
+              </h3>
+              <p className="text-sm font-bold text-success font-mono mt-1">
+                {currency} {paidSaleForReceipt.totalAmount.toFixed(2)}
+              </p>
+            </div>
+
+            <div className="p-3 bg-base-200/50 rounded-xl border border-base-200 flex items-center justify-between">
+              <span className="text-xs text-base-content/80 font-medium">
+                Imprimir ticket automáticamente al cobrar
+              </span>
+              <ComerziaSwitch
+                checked={autoPrintTicket}
+                onChange={() => {
+                  const newVal = !autoPrintTicket;
+                  setAutoPrintTicket(newVal);
+                  localStorage.setItem('auto_print_receipt', String(newVal));
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-base-200">
+              <BtnCancel
+                label="Cerrar"
+                onClick={() => setPaidSaleForReceipt(null)}
+                responsive={true}
+                className="w-full sm:w-1/2"
+              />
+              <BtnPrint
+                label="Imprimir Ticket"
+                onClick={async () => {
+                  await printReceiptJob(paidSaleForReceipt);
+                  setPaidSaleForReceipt(null);
+                }}
+                responsive={true}
+                className="w-full sm:w-1/2"
+              />
+            </div>
+          </div>
+        </ComerziaModal>
+      )}
     </div>
   );
 };

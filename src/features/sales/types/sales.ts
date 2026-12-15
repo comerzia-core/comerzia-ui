@@ -62,6 +62,15 @@ export interface CreateSaleRequest {
   notes?: string;
 }
 
+export interface DirectCheckoutRequest {
+  branchId?: string | null;
+  customerId?: string | null;
+  shiftId: string;
+  expectedTotalAmount: number;
+  details: SaleDetailRequest[];
+  payments: { paymentType: number; amount: number }[];
+}
+
 export interface UpdateSaleRequest {
   expectedTotalAmount: number;
   details: SaleDetailRequest[];
